@@ -347,10 +347,10 @@
       Eclipse Pyrometer
     </div>
     <div class="steps">
-      <div class="step-pill active" id="pill-0">1. Movement</div>
-      <div class="step-pill" id="pill-1">2. Station</div>
-      <div class="step-pill" id="pill-2">3. Dial Alignment</div>
-      <div class="step-pill" id="pill-3">4. Regulation</div>
+      <div class="step-pill active" id="pill-0">1. Move Lanes</div>
+      <div class="step-pill" id="pill-1">2. Select Kiln</div>
+      <div class="step-pill" id="pill-2">3. Kiln #1 (North)</div>
+      <div class="step-pill" id="pill-3">4. Kiln #2 (South)</div>
     </div>
   </div>
 
@@ -365,8 +365,8 @@
 
     <div id="console">
       <div class="console-header">
-        <span>Kiln #1 Pyrometer</span>
-        <span class="phase-badge">Safe Umbra</span>
+        <span id="console-title">Kiln #1 Pyrometer</span>
+        <span class="phase-badge" id="console-phase">Safe Umbra</span>
       </div>
 
       <div class="dial-wrap">
@@ -410,13 +410,13 @@
 
     <div id="complete-modal">
       <div class="modal-card">
-        <h2>Umbra Regulation Complete</h2>
-        <p>You stabilized the kiln throughout the safe umbra phase using all four core controls.</p>
+        <h2>Both Kilns Stabilized</h2>
+        <p>You crossed both lanes, navigated the crumbling tiles and moving eclipse shadow, and regulated both pyrometers.</p>
         <div class="checklist">
-          <div><span>✓</span> Movement across the stable floor</div>
-          <div><span>✓</span> Kiln station selection</div>
-          <div><span>✓</span> Pyrometer dial alignment</div>
-          <div><span>✓</span> Safe umbra thermal regulation</div>
+          <div><span>✓</span> Crossed North &amp; South kiln lanes</div>
+          <div><span>✓</span> Avoided / timed marked crumbling tiles</div>
+          <div><span>✓</span> Adapted to the gentle moving shadow</div>
+          <div><span>✓</span> Aligned &amp; regulated Kiln #1 and Kiln #2</div>
         </div>
         <button class="primary" id="btn-restart" style="width:100%; padding:10px;">Practice Again</button>
       </div>
@@ -434,6 +434,8 @@
       const hudDesc = document.getElementById("hud-desc");
       const hudKeys = document.getElementById("hud-keys");
       const consoleEl = document.getElementById("console");
+      const consoleTitleEl = document.getElementById("console-title");
+      const consolePhaseEl = document.getElementById("console-phase");
       const regSection = document.getElementById("reg-section");
       const dialValEl = document.getElementById("dial-val");
       const targetValEl = document.getElementById("target-val");
@@ -451,58 +453,126 @@
         document.getElementById("pill-3"),
       ];
 
-      // Logical world coordinates (stable flat floor centered at 0,0)
-      const WORLD_W = 860;
-      const WORLD_H = 520;
-      const KILN = { x: 0, y: -20, r: 58, interactR: 135 };
+      // Logical world coordinates: two separate lanes (North & South)
+      const WORLD_W = 920;
+      const WORLD_H = 540;
+      const DIVIDER_Y = 0;
+      const DIVIDER_H = 28;
 
-      let step = 0; // 0: move, 1: select, 2: align dial, 3: regulate, 4: done
-      let stationSelected = false;
+      const kilns = [
+        {
+          id: 0,
+          name: "Kiln #1 (North)",
+          short: "KILN #1",
+          x: 240,
+          y: -135,
+          r: 50,
+          interactR: 120,
+          dialAngle: 45,
+          targetAngle: 210,
+          aligned: false,
+          dialHold: 0,
+          temp: 40,
+          safeMin: 45,
+          safeMax: 72,
+          holdProgress: 0,
+          done: false,
+        },
+        {
+          id: 1,
+          name: "Kiln #2 (South)",
+          short: "KILN #2",
+          x: 240,
+          y: 135,
+          r: 50,
+          interactR: 120,
+          dialAngle: 310,
+          targetAngle: 125,
+          aligned: false,
+          dialHold: 0,
+          temp: 64,
+          safeMin: 42,
+          safeMax: 68,
+          holdProgress: 0,
+          done: false,
+        },
+      ];
 
-      const player = {
-        x: -280,
-        y: 120,
-        vx: 0,
-        vy: 0,
-        r: 18,
-        speed: 230,
-        target: null,
-        movedDist: 0,
+      // Marked crumbling tiles along both lane approaches
+      const CRUMBLE_TIME = 1.4;
+      const RESPAWN_TIME = 2.4;
+      const crumblingTiles = [
+        // North lane crossing
+        { x: -120, y: -175, w: 72, h: 72, state: "solid", timer: 0 },
+        { x: -30,  y: -125, w: 72, h: 72, state: "solid", timer: 0 },
+        // South lane crossing
+        { x: -120, y: 105,  w: 72, h: 72, state: "solid", timer: 0 },
+        { x: -30,  y: 55,   w: 72, h: 72, state: "solid", timer: 0 },
+        // Mid-lane optional shortcuts
+        { x: 75,   y: -165, w: 68, h: 68, state: "solid", timer: 0 },
+        { x: 75,   y: 95,   w: 68, h: 68, state: "solid", timer: 0 },
+      ];
+
+      // Gentle moving shadow band sweeping horizontally
+      const shadow = {
+        x: -WORLD_W / 2 - 140,
+        width: 190,
+        speed: 48,
       };
 
-      // Dial state (degrees 0..360)
-      let dialAngle = 40;
-      let targetAngle = 215;
       const DIAL_TOLERANCE = 18;
-      let dialHold = 0;
+      let activeKilnId = null;
+      let hasMoved = false;
+      let allDone = false;
+      let safeMessageTimer = 0;
 
-      // Regulation state (safe umbra phase)
-      let temp = 42; // 0..100
-      const SAFE_MIN = 45;
-      const SAFE_MAX = 72;
-      let holdProgress = 0; // 0..100
+      const player = {
+        x: -320,
+        y: 0,
+        lastSafeX: -320,
+        lastSafeY: 0,
+        r: 17,
+        speed: 235,
+        target: null,
+      };
+
       let elapsed = 0;
-
       const keys = new Set();
       let draggingDial = false;
 
       function reset() {
-        step = 0;
-        stationSelected = false;
-        player.x = -280;
-        player.y = 120;
-        player.vx = 0;
-        player.vy = 0;
+        kilns[0].dialAngle = 45;
+        kilns[0].targetAngle = 210;
+        kilns[0].aligned = false;
+        kilns[0].dialHold = 0;
+        kilns[0].temp = 40;
+        kilns[0].holdProgress = 0;
+        kilns[0].done = false;
+
+        kilns[1].dialAngle = 310;
+        kilns[1].targetAngle = 125;
+        kilns[1].aligned = false;
+        kilns[1].dialHold = 0;
+        kilns[1].temp = 64;
+        kilns[1].holdProgress = 0;
+        kilns[1].done = false;
+
+        crumblingTiles.forEach((t) => {
+          t.state = "solid";
+          t.timer = 0;
+        });
+
+        shadow.x = -WORLD_W / 2 - 140;
+        activeKilnId = null;
+        hasMoved = false;
+        allDone = false;
+        safeMessageTimer = 0;
+
+        player.x = -320;
+        player.y = 0;
+        player.lastSafeX = -320;
+        player.lastSafeY = 0;
         player.target = null;
-        player.movedDist = 0;
-
-        dialAngle = 40;
-        targetAngle = 215;
-        dialHold = 0;
-
-        temp = 38;
-        holdProgress = 0;
-        elapsed = 0;
 
         consoleEl.classList.remove("visible");
         regSection.style.display = "none";
@@ -510,42 +580,69 @@
         updateHud();
       }
 
-      function setStep(next) {
-        step = next;
-        updateHud();
+      function activeKiln() {
+        return activeKilnId !== null ? kilns[activeKilnId] : null;
+      }
+
+      function isOverCrumblingTile(x, y) {
+        return crumblingTiles.find(
+          (t) => x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h
+        );
+      }
+
+      function isInShadow(x) {
+        return x >= shadow.x - shadow.width / 2 && x <= shadow.x + shadow.width / 2;
       }
 
       function updateHud() {
-        pills.forEach((p, i) => {
-          p.classList.remove("active", "done");
-          if (i < step) p.classList.add("done");
-          else if (i === step) p.classList.add("active");
-        });
+        const k1 = kilns[0];
+        const k2 = kilns[1];
 
-        if (step === 0) {
-          hudTitle.textContent = "Step 1 — Movement";
-          hudDesc.textContent = "Walk across the stable stone floor toward the Kiln Bay glow.";
-          hudKeys.innerHTML = 'Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or Arrow keys, or click the floor.';
-        } else if (step === 1) {
-          hudTitle.textContent = "Step 2 — Station Selection";
-          hudDesc.textContent = "You are at the Kiln Bay. Select the Kiln to open its pyrometer console.";
-          hudKeys.innerHTML = 'Press <kbd>E</kbd>, <kbd>Enter</kbd>, <kbd>Space</kbd>, or click the Kiln.';
-        } else if (step === 2) {
-          hudTitle.textContent = "Step 3 — Dial Alignment";
-          hudDesc.textContent = "Rotate the brass pyrometer dial until the pointer sits inside the golden target arc.";
-          hudKeys.innerHTML = 'Hold <kbd>Q</kbd>/<kbd>E</kbd>, <kbd>←</kbd>/<kbd>→</kbd>, drag the dial, or use the buttons.';
-        } else if (step === 3) {
-          hudTitle.textContent = "Step 4 — Safe Umbra Regulation";
-          hudDesc.textContent = "The eclipse umbra is calm. Keep the kiln temperature inside the green safe band until stability reaches 100%.";
-          hudKeys.innerHTML = 'Hold <kbd>W</kbd>/<kbd>↑</kbd> to Stoke (+) or <kbd>S</kbd>/<kbd>↓</kbd> to Vent (−).';
-        } else {
-          hudTitle.textContent = "Tutorial Complete";
-          hudDesc.textContent = "The kiln is steady under the safe umbra phase.";
+        pills.forEach((p) => p.classList.remove("active", "done"));
+        if (hasMoved) pills[0].classList.add("done");
+        else pills[0].classList.add("active");
+
+        if (activeKilnId !== null || k1.done || k2.done) pills[1].classList.add("done");
+        else if (hasMoved) pills[1].classList.add("active");
+
+        if (k1.done) pills[2].classList.add("done");
+        else if (activeKilnId === 0) pills[2].classList.add("active");
+
+        if (k2.done) pills[3].classList.add("done");
+        else if (activeKilnId === 1) pills[3].classList.add("active");
+
+        const ak = activeKiln();
+        if (allDone) {
+          hudTitle.textContent = "Stage Complete";
+          hudDesc.textContent = "Both North and South lane kilns are stabilized.";
           hudKeys.innerHTML = "";
-        }
+        } else if (safeMessageTimer > 0) {
+          hudTitle.textContent = "Tile Crumbled";
+          hudDesc.textContent = "You stepped back onto solid stone. Wait for the tile to reform or walk around it.";
+          hudKeys.innerHTML = "Cracked amber tiles shake for 1.4s before dropping.";
+        } else if (ak) {
+          const inShadow = isInShadow(ak.x);
+          consoleTitleEl.textContent = ak.name;
+          consolePhaseEl.textContent = inShadow ? "Shadow Pass" : "Safe Umbra";
+          safeBandEl.style.left = ak.safeMin + "%";
+          safeBandEl.style.width = (ak.safeMax - ak.safeMin) + "%";
 
-        safeBandEl.style.left = SAFE_MIN + "%";
-        safeBandEl.style.width = (SAFE_MAX - SAFE_MIN) + "%";
+          if (!ak.aligned) {
+            hudTitle.textContent = ak.name + " — Dial Alignment";
+            hudDesc.textContent = "Align the brass dial with the golden target arc to unlock thermal regulation.";
+            hudKeys.innerHTML = 'Hold <kbd>Q</kbd>/<kbd>E</kbd>, <kbd>←</kbd>/<kbd>→</kbd>, drag the dial, or use the buttons.';
+          } else {
+            hudTitle.textContent = ak.name + " — Regulation";
+            hudDesc.textContent = inShadow
+              ? "The gentle shadow is cooling this kiln slightly—stoke to stay inside the green band!"
+              : "Keep the needle inside the green safe band until stability reaches 100%.";
+            hudKeys.innerHTML = 'Hold <kbd>W</kbd>/<kbd>↑</kbd> to Stoke (+) or <kbd>S</kbd>/<kbd>↓</kbd> to Vent (−).';
+          }
+        } else {
+          hudTitle.textContent = "Two-Lane Kiln Floor";
+          hudDesc.textContent = "Navigate the North and South lanes, avoid marked crumbling tiles, and stabilize both kilns.";
+          hudKeys.innerHTML = 'Move: <kbd>WASD</kbd>/Arrows or click floor • Select Kiln: <kbd>E</kbd> / <kbd>Space</kbd> / click kiln.';
+        }
       }
 
       function resize() {
@@ -589,20 +686,31 @@
         return d > 180 ? 360 - d : d;
       }
 
-      function openStation() {
-        stationSelected = true;
+      function openStation(id) {
+        activeKilnId = id;
+        const ak = kilns[id];
         consoleEl.classList.add("visible");
-        if (step === 1) {
-          setStep(2);
-        }
-        if (step >= 3) {
-          regSection.style.display = "flex";
-        }
+        regSection.style.display = ak.aligned ? "flex" : "none";
+        updateHud();
       }
 
       function closeStation() {
-        stationSelected = false;
+        activeKilnId = null;
         consoleEl.classList.remove("visible");
+        updateHud();
+      }
+
+      function findNearestKilnInRange() {
+        let best = null;
+        let bestD = Infinity;
+        for (const k of kilns) {
+          const d = dist(player.x, player.y, k.x, k.y);
+          if (d <= k.interactR && d < bestD) {
+            best = k;
+            bestD = d;
+          }
+        }
+        return best;
       }
 
       // Input handlers
@@ -613,14 +721,13 @@
         }
         keys.add(k);
 
-        if (k === "escape" && stationSelected) {
+        if (k === "escape" && activeKilnId !== null) {
           closeStation();
         }
 
-        if (!stationSelected && (k === "e" || k === "enter" || k === " ")) {
-          if (dist(player.x, player.y, KILN.x, KILN.y) <= KILN.interactR) {
-            openStation();
-          }
+        if (activeKilnId === null && (k === "e" || k === "enter" || k === " ")) {
+          const near = findNearestKilnInRange();
+          if (near) openStation(near.id);
         }
       });
 
@@ -632,18 +739,19 @@
         const rect = worldCanvas.getBoundingClientRect();
         const pt = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
 
-        // If clicking near kiln
-        if (dist(pt.x, pt.y, KILN.x, KILN.y) <= KILN.r + 22) {
-          if (dist(player.x, player.y, KILN.x, KILN.y) <= KILN.interactR) {
-            openStation();
-          } else {
-            player.target = { x: -105, y: 15 };
+        // Check if clicking a kiln
+        for (const k of kilns) {
+          if (dist(pt.x, pt.y, k.x, k.y) <= k.r + 22) {
+            if (dist(player.x, player.y, k.x, k.y) <= k.interactR) {
+              openStation(k.id);
+            } else {
+              player.target = { x: k.x - 105, y: k.y };
+            }
+            return;
           }
-          return;
         }
 
-        if (!stationSelected) {
-          // Clamp to floor bounds
+        if (activeKilnId === null) {
           const halfW = WORLD_W / 2 - 44;
           const halfH = WORLD_H / 2 - 44;
           player.target = {
@@ -655,11 +763,13 @@
 
       // Dial dragging
       function updateDialFromPointer(e) {
+        const ak = activeKiln();
+        if (!ak) return;
         const rect = dialCanvas.getBoundingClientRect();
         const cx = rect.left + rect.width / 2;
         const cy = rect.top + rect.height / 2;
         const rad = Math.atan2(e.clientY - cy, e.clientX - cx);
-        dialAngle = normalizeAngle((rad * 180) / Math.PI + 90);
+        ak.dialAngle = normalizeAngle((rad * 180) / Math.PI + 90);
       }
 
       dialCanvas.addEventListener("pointerdown", (e) => {
@@ -672,21 +782,20 @@
       });
       dialCanvas.addEventListener("pointerup", () => (draggingDial = false));
       dialCanvas.addEventListener("wheel", (e) => {
+        const ak = activeKiln();
+        if (!ak) return;
         e.preventDefault();
-        dialAngle = normalizeAngle(dialAngle + (e.deltaY > 0 ? 6 : -6));
+        ak.dialAngle = normalizeAngle(ak.dialAngle + (e.deltaY > 0 ? 6 : -6));
       }, { passive: false });
 
-      // Buttons (hold support)
       let holdDialDir = 0;
       let holdTempDir = 0;
-
       const bindHold = (id, onDown, onUp) => {
         const el = document.getElementById(id);
         el.addEventListener("pointerdown", onDown);
         el.addEventListener("pointerup", onUp);
         el.addEventListener("pointerleave", onUp);
       };
-
       bindHold("btn-dial-left", () => (holdDialDir = -1), () => (holdDialDir = 0));
       bindHold("btn-dial-right", () => (holdDialDir = 1), () => (holdDialDir = 0));
       bindHold("btn-vent", () => (holdTempDir = -1), () => (holdTempDir = 0));
@@ -695,15 +804,59 @@
       document.getElementById("btn-close").addEventListener("click", closeStation);
       document.getElementById("btn-restart").addEventListener("click", reset);
 
-      // Simulation update
+      // Divider collision helper (leaves a wide central passage on the west side)
+      function resolveDividerCollision() {
+        const divLeft = -160;
+        const divRight = WORLD_W / 2 - 20;
+        const divTop = DIVIDER_Y - DIVIDER_H / 2;
+        const divBottom = DIVIDER_Y + DIVIDER_H / 2;
+
+        const closestX = Math.max(divLeft, Math.min(divRight, player.x));
+        const closestY = Math.max(divTop, Math.min(divBottom, player.y));
+        const dx = player.x - closestX;
+        const dy = player.y - closestY;
+        const d = Math.hypot(dx, dy);
+        if (d < player.r) {
+          if (Math.abs(dy) >= Math.abs(dx)) {
+            player.y = closestY + (dy >= 0 ? player.r : -player.r);
+          } else {
+            player.x = closestX + (dx >= 0 ? player.r : -player.r);
+          }
+        }
+      }
+
       let last = performance.now();
       function tick(now) {
         const dt = Math.min(0.05, (now - last) / 1000);
         last = now;
         elapsed += dt;
+        if (safeMessageTimer > 0) safeMessageTimer = Math.max(0, safeMessageTimer - dt);
+
+        // Gentle moving shadow sweep
+        shadow.x += shadow.speed * dt;
+        if (shadow.x - shadow.width / 2 > WORLD_W / 2 + 120) {
+          shadow.x = -WORLD_W / 2 - 140;
+        }
+
+        // Update crumbling tiles
+        for (const t of crumblingTiles) {
+          if (t.state === "shaking") {
+            t.timer -= dt;
+            if (t.timer <= 0) {
+              t.state = "gone";
+              t.timer = RESPAWN_TIME;
+            }
+          } else if (t.state === "gone") {
+            t.timer -= dt;
+            if (t.timer <= 0) {
+              t.state = "solid";
+              t.timer = 0;
+            }
+          }
+        }
 
         // Player movement when console closed
-        if (!stationSelected && step < 4) {
+        if (activeKilnId === null && !allDone) {
           let ix = 0, iy = 0;
           if (keys.has("a") || keys.has("arrowleft")) ix -= 1;
           if (keys.has("d") || keys.has("arrowright")) ix += 1;
@@ -713,10 +866,9 @@
           if (ix !== 0 || iy !== 0) {
             player.target = null;
             const len = Math.hypot(ix, iy);
-            ix /= len; iy /= len;
-            player.x += ix * player.speed * dt;
-            player.y += iy * player.speed * dt;
-            player.movedDist += player.speed * dt;
+            player.x += (ix / len) * player.speed * dt;
+            player.y += (iy / len) * player.speed * dt;
+            hasMoved = true;
           } else if (player.target) {
             const dx = player.target.x - player.x;
             const dy = player.target.y - player.y;
@@ -727,84 +879,99 @@
               const move = Math.min(d, player.speed * dt);
               player.x += (dx / d) * move;
               player.y += (dy / d) * move;
-              player.movedDist += move;
+              hasMoved = true;
             }
           }
 
-          // Keep on stable floor bounds
+          // Floor bounds
           const halfW = WORLD_W / 2 - 36;
           const halfH = WORLD_H / 2 - 36;
           player.x = Math.max(-halfW, Math.min(halfW, player.x));
           player.y = Math.max(-halfH, Math.min(halfH, player.y));
 
-          // Soft collision with kiln body
-          const dKiln = dist(player.x, player.y, KILN.x, KILN.y);
-          const minD = KILN.r + player.r + 4;
-          if (dKiln < minD && dKiln > 0.001) {
-            player.x = KILN.x + ((player.x - KILN.x) / dKiln) * minD;
-            player.y = KILN.y + ((player.y - KILN.y) / dKiln) * minD;
+          resolveDividerCollision();
+
+          // Kiln body collisions
+          for (const k of kilns) {
+            const dKiln = dist(player.x, player.y, k.x, k.y);
+            const minD = k.r + player.r + 4;
+            if (dKiln < minD && dKiln > 0.001) {
+              player.x = k.x + ((player.x - k.x) / dKiln) * minD;
+              player.y = k.y + ((player.y - k.y) / dKiln) * minD;
+            }
           }
 
-          // Advance Step 0 -> Step 1 when near the kiln
-          if (step === 0 && dKiln <= KILN.interactR) {
-            setStep(1);
+          // Crumbling tile checks
+          const tile = isOverCrumblingTile(player.x, player.y);
+          if (tile) {
+            if (tile.state === "solid") {
+              tile.state = "shaking";
+              tile.timer = CRUMBLE_TIME;
+            } else if (tile.state === "gone") {
+              player.x = player.lastSafeX;
+              player.y = player.lastSafeY;
+              player.target = null;
+              safeMessageTimer = 2.0;
+            }
+          } else {
+            player.lastSafeX = player.x;
+            player.lastSafeY = player.y;
           }
         }
 
-        // Dial alignment controls
-        if (stationSelected) {
+        // Active kiln dial & regulation
+        const ak = activeKiln();
+        if (ak && !allDone) {
           let rot = holdDialDir;
           if (keys.has("q") || keys.has("arrowleft")) rot -= 1;
           if (keys.has("e") || keys.has("arrowright")) rot += 1;
           if (rot !== 0) {
-            dialAngle = normalizeAngle(dialAngle + rot * 115 * dt);
+            ak.dialAngle = normalizeAngle(ak.dialAngle + rot * 115 * dt);
           }
 
-          const err = angleDiff(dialAngle, targetAngle);
-          if (step === 2) {
-            if (err <= DIAL_TOLERANCE) {
-              dialHold += dt;
-              if (dialHold >= 0.9) {
+          if (!ak.aligned) {
+            if (angleDiff(ak.dialAngle, ak.targetAngle) <= DIAL_TOLERANCE) {
+              ak.dialHold += dt;
+              if (ak.dialHold >= 0.85) {
+                ak.aligned = true;
                 regSection.style.display = "flex";
-                setStep(3);
               }
             } else {
-              dialHold = Math.max(0, dialHold - dt * 0.5);
+              ak.dialHold = Math.max(0, ak.dialHold - dt * 0.5);
+            }
+          } else if (!ak.done) {
+            const shadowChill = isInShadow(ak.x) ? -6.5 : 0;
+            const drift = Math.sin(elapsed * 0.8 + ak.id) * 5.0 - 0.8 + shadowChill;
+            let control = holdTempDir * 30;
+            if (keys.has("w") || keys.has("arrowup")) control += 30;
+            if (keys.has("s") || keys.has("arrowdown")) control -= 30;
+
+            ak.temp = Math.max(10, Math.min(95, ak.temp + (drift + control) * dt));
+
+            if (ak.temp >= ak.safeMin && ak.temp <= ak.safeMax) {
+              ak.holdProgress = Math.min(100, ak.holdProgress + 25 * dt);
+              if (ak.holdProgress >= 100) {
+                ak.done = true;
+                if (kilns.every((k) => k.done)) {
+                  allDone = true;
+                  closeStation();
+                  completeModal.classList.add("visible");
+                }
+              }
+            } else {
+              ak.holdProgress = Math.max(0, ak.holdProgress - 5.5 * dt);
             }
           }
+
+          dialValEl.textContent = Math.round(ak.dialAngle) + "°";
+          targetValEl.textContent = Math.round(ak.targetAngle) + "°";
+          tempValEl.textContent = Math.round(ak.temp) + "%";
+          tempNeedleEl.style.left = ak.temp + "%";
+          holdValEl.textContent = Math.round(ak.holdProgress) + "%";
+          holdFillEl.style.width = ak.holdProgress + "%";
         }
 
-        // Safe Umbra Phase Regulation
-        if (step === 3) {
-          // Gentle, forgiving ambient drift
-          const drift = Math.sin(elapsed * 0.7) * 5.5 - 1.2;
-          let control = holdTempDir * 28;
-          if (keys.has("w") || keys.has("arrowup")) control += 28;
-          if (keys.has("s") || keys.has("arrowdown")) control -= 28;
-
-          temp = Math.max(10, Math.min(95, temp + (drift + control) * dt));
-
-          const inBand = temp >= SAFE_MIN && temp <= SAFE_MAX;
-          if (inBand) {
-            holdProgress = Math.min(100, holdProgress + 24 * dt);
-            if (holdProgress >= 100) {
-              setStep(4);
-              completeModal.classList.add("visible");
-            }
-          } else {
-            // Forgiving decay so the safe umbra phase never feels punishing
-            holdProgress = Math.max(0, holdProgress - 6 * dt);
-          }
-        }
-
-        // Update console readouts
-        dialValEl.textContent = Math.round(dialAngle) + "°";
-        targetValEl.textContent = Math.round(targetAngle) + "°";
-        tempValEl.textContent = Math.round(temp) + "%";
-        tempNeedleEl.style.left = temp + "%";
-        holdValEl.textContent = Math.round(holdProgress) + "%";
-        holdFillEl.style.width = holdProgress + "%";
-
+        updateHud();
         renderWorld();
         renderDial();
         requestAnimationFrame(tick);
@@ -814,10 +981,9 @@
         const { cx, cy, scale, w, h } = worldTransform();
         ctx.clearRect(0, 0, w, h);
 
-        // Background eclipse glow
-        const bgGrad = ctx.createRadialGradient(cx, cy - 40, 30, cx, cy, Math.max(w, h) * 0.7);
-        bgGrad.addColorStop(0, "rgba(108, 114, 203, 0.18)");
-        bgGrad.addColorStop(0.55, "rgba(22, 26, 40, 0.95)");
+        const bgGrad = ctx.createRadialGradient(cx, cy - 40, 30, cx, cy, Math.max(w, h) * 0.72);
+        bgGrad.addColorStop(0, "rgba(108, 114, 203, 0.16)");
+        bgGrad.addColorStop(0.55, "rgba(20, 24, 38, 0.96)");
         bgGrad.addColorStop(1, "#0a0c12");
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, w, h);
@@ -826,9 +992,10 @@
         ctx.translate(cx, cy);
         ctx.scale(scale, scale);
 
-        // Stable stone floor slab
         const fw = WORLD_W;
         const fh = WORLD_H;
+
+        // Main stable floor
         ctx.fillStyle = "#191d28";
         ctx.strokeStyle = "rgba(230, 184, 92, 0.28)";
         ctx.lineWidth = 3;
@@ -836,7 +1003,7 @@
         ctx.fill();
         ctx.stroke();
 
-        // Subtle stone grid tiles
+        // Subtle stone grid
         ctx.strokeStyle = "rgba(255, 255, 255, 0.045)";
         ctx.lineWidth = 1;
         for (let x = -fw / 2 + 60; x < fw / 2; x += 60) {
@@ -852,70 +1019,126 @@
           ctx.stroke();
         }
 
-        // Interaction zone ring around the Kiln
-        const dKiln = dist(player.x, player.y, KILN.x, KILN.y);
-        const near = dKiln <= KILN.interactR;
-        const pulse = 0.5 + 0.5 * Math.sin(elapsed * 3.5);
+        // Lane labels
+        ctx.fillStyle = "rgba(230, 184, 92, 0.42)";
+        ctx.font = "700 12px system-ui, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("NORTH LANE", -140, -fh / 2 + 26);
+        ctx.fillText("SOUTH LANE", -140, fh / 2 - 16);
+        ctx.fillText("ENTRY", -fw / 2 + 22, -fh / 2 + 26);
 
-        ctx.beginPath();
-        ctx.arc(KILN.x, KILN.y, KILN.interactR, 0, Math.PI * 2);
-        ctx.setLineDash([8, 8]);
-        ctx.strokeStyle = near
-          ? `rgba(79, 209, 165, ${0.45 + 0.35 * pulse})`
-          : `rgba(230, 184, 92, ${0.25 + 0.2 * pulse})`;
-        ctx.lineWidth = 2.5;
+        // Central lane divider wall
+        ctx.fillStyle = "#0f121a";
+        ctx.strokeStyle = "rgba(230, 184, 92, 0.32)";
+        ctx.lineWidth = 2;
+        roundRect(ctx, -160, DIVIDER_Y - DIVIDER_H / 2, fw / 2 + 140, DIVIDER_H, 8);
+        ctx.fill();
         ctx.stroke();
-        ctx.setLineDash([]);
 
-        // Floor path guide for Step 0
-        if (step === 0) {
-          ctx.beginPath();
-          ctx.moveTo(player.x, player.y);
-          ctx.lineTo(KILN.x - KILN.interactR + 28, KILN.y + 20);
-          ctx.setLineDash([5, 9]);
-          ctx.strokeStyle = "rgba(230, 184, 92, 0.35)";
-          ctx.lineWidth = 2;
+        // Marked crumbling tiles
+        for (const t of crumblingTiles) {
+          if (t.state === "gone") {
+            ctx.fillStyle = "#090b11";
+            ctx.strokeStyle = "rgba(245, 158, 11, 0.25)";
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            roundRect(ctx, t.x, t.y, t.w, t.h, 8);
+            ctx.fill();
+            ctx.stroke();
+            ctx.setLineDash([]);
+            continue;
+          }
+
+          const shakeX = t.state === "shaking" ? Math.sin(elapsed * 45) * 3 : 0;
+          const shakeY = t.state === "shaking" ? Math.cos(elapsed * 40) * 2 : 0;
+
+          ctx.save();
+          ctx.translate(shakeX, shakeY);
+          ctx.fillStyle = t.state === "shaking" ? "#3b2618" : "#25201f";
+          ctx.strokeStyle = t.state === "shaking" ? "#ff8c42" : "rgba(245, 158, 11, 0.72)";
+          ctx.lineWidth = 2.5;
+          roundRect(ctx, t.x, t.y, t.w, t.h, 8);
+          ctx.fill();
           ctx.stroke();
-          ctx.setLineDash([]);
+
+          // Visible crack lines marking it as crumbling
+          ctx.strokeStyle = t.state === "shaking" ? "#ffd29d" : "rgba(245, 158, 11, 0.55)";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(t.x + 12, t.y + 10);
+          ctx.lineTo(t.x + 34, t.y + 34);
+          ctx.lineTo(t.x + 26, t.y + 58);
+          ctx.moveTo(t.x + 34, t.y + 34);
+          ctx.lineTo(t.x + 58, t.y + 24);
+          ctx.moveTo(t.x + 34, t.y + 34);
+          ctx.lineTo(t.x + 56, t.y + 54);
+          ctx.stroke();
+
+          if (t.state === "shaking") {
+            const pct = Math.max(0, t.timer / CRUMBLE_TIME);
+            ctx.fillStyle = "rgba(255, 140, 66, 0.85)";
+            ctx.fillRect(t.x + 8, t.y + t.h - 10, (t.w - 16) * pct, 4);
+          }
+          ctx.restore();
         }
 
-        // Kiln ambient thermal glow
-        const heatFactor = step >= 3 ? (temp / 100) : 0.45;
-        const kGlow = ctx.createRadialGradient(KILN.x, KILN.y, 14, KILN.x, KILN.y, KILN.r * 2.4);
-        kGlow.addColorStop(0, `rgba(255, 140, 66, ${0.28 + heatFactor * 0.3})`);
-        kGlow.addColorStop(1, "rgba(255, 140, 66, 0)");
-        ctx.fillStyle = kGlow;
-        ctx.beginPath();
-        ctx.arc(KILN.x, KILN.y, KILN.r * 2.4, 0, Math.PI * 2);
-        ctx.fill();
+        // Draw both kilns
+        const pulse = 0.5 + 0.5 * Math.sin(elapsed * 3.5);
+        for (const k of kilns) {
+          const dKiln = dist(player.x, player.y, k.x, k.y);
+          const near = dKiln <= k.interactR;
 
-        // Single Kiln body
-        ctx.fillStyle = "#26232a";
-        ctx.strokeStyle = stationSelected ? "#4fd1a5" : "#e6b85c";
-        ctx.lineWidth = stationSelected ? 4 : 3;
-        ctx.beginPath();
-        ctx.arc(KILN.x, KILN.y, KILN.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(k.x, k.y, k.interactR, 0, Math.PI * 2);
+          ctx.setLineDash([7, 7]);
+          ctx.strokeStyle = k.done
+            ? "rgba(79, 209, 165, 0.55)"
+            : near
+              ? `rgba(79, 209, 165, ${0.45 + 0.35 * pulse})`
+              : `rgba(230, 184, 92, ${0.24 + 0.18 * pulse})`;
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+          ctx.setLineDash([]);
 
-        // Kiln inner hearth core
-        ctx.fillStyle = step >= 3 && temp >= SAFE_MIN && temp <= SAFE_MAX
-          ? "#4fd1a5"
-          : "#ff8c42";
-        ctx.beginPath();
-        ctx.arc(KILN.x, KILN.y, 24 + Math.sin(elapsed * 4) * 1.5, 0, Math.PI * 2);
-        ctx.fill();
+          const heat = k.temp / 100;
+          const kGlow = ctx.createRadialGradient(k.x, k.y, 12, k.x, k.y, k.r * 2.2);
+          kGlow.addColorStop(
+            0,
+            k.done
+              ? "rgba(79, 209, 165, 0.35)"
+              : `rgba(255, 140, 66, ${0.25 + heat * 0.3})`
+          );
+          kGlow.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = kGlow;
+          ctx.beginPath();
+          ctx.arc(k.x, k.y, k.r * 2.2, 0, Math.PI * 2);
+          ctx.fill();
 
-        // Kiln label
-        ctx.fillStyle = "#ece6d8";
-        ctx.font = "700 13px system-ui, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("KILN #1", KILN.x, KILN.y + KILN.r + 22);
+          ctx.fillStyle = "#26232a";
+          ctx.strokeStyle = k.done || activeKilnId === k.id ? "#4fd1a5" : "#e6b85c";
+          ctx.lineWidth = activeKilnId === k.id ? 4 : 3;
+          ctx.beginPath();
+          ctx.arc(k.x, k.y, k.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
 
-        if (near && !stationSelected && step >= 1) {
-          ctx.fillStyle = "#4fd1a5";
-          ctx.font = "600 12px system-ui, sans-serif";
-          ctx.fillText("[E] Select Station", KILN.x, KILN.y - KILN.r - 16);
+          ctx.fillStyle = k.done || (k.temp >= k.safeMin && k.temp <= k.safeMax)
+            ? "#4fd1a5"
+            : "#ff8c42";
+          ctx.beginPath();
+          ctx.arc(k.x, k.y, 20 + Math.sin(elapsed * 4 + k.id) * 1.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#ece6d8";
+          ctx.font = "700 12px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(k.done ? k.short + " ✓" : k.short, k.x, k.y + k.r + 20);
+
+          if (near && activeKilnId === null) {
+            ctx.fillStyle = "#4fd1a5";
+            ctx.font = "600 11px system-ui, sans-serif";
+            ctx.fillText("[E] Open", k.x, k.y - k.r - 12);
+          }
         }
 
         // Player target ripple
@@ -930,7 +1153,7 @@
         // Player avatar
         ctx.fillStyle = "rgba(0,0,0,0.35)";
         ctx.beginPath();
-        ctx.ellipse(player.x, player.y + 12, 16, 7, 0, 0, Math.PI * 2);
+        ctx.ellipse(player.x, player.y + 11, 15, 6, 0, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = "#ece6d8";
@@ -942,13 +1165,32 @@
         ctx.stroke();
 
         ctx.fillStyle = "#0c0e14";
-        ctx.font = "700 11px system-ui, sans-serif";
+        ctx.font = "700 10px system-ui, sans-serif";
+        ctx.textAlign = "center";
         ctx.fillText("YOU", player.x, player.y + 4);
+
+        // Gentle moving shadow overlay clipped to floor
+        ctx.save();
+        roundRect(ctx, -fw / 2, -fh / 2, fw, fh, 18);
+        ctx.clip();
+        const sGrad = ctx.createLinearGradient(
+          shadow.x - shadow.width / 2, 0,
+          shadow.x + shadow.width / 2, 0
+        );
+        sGrad.addColorStop(0, "rgba(18, 20, 48, 0)");
+        sGrad.addColorStop(0.5, "rgba(18, 20, 48, 0.52)");
+        sGrad.addColorStop(1, "rgba(18, 20, 48, 0)");
+        ctx.fillStyle = sGrad;
+        ctx.fillRect(shadow.x - shadow.width / 2, -fh / 2, shadow.width, fh);
+        ctx.restore();
 
         ctx.restore();
       }
 
       function renderDial() {
+        const ak = activeKiln();
+        if (!ak) return;
+
         const w = dialCanvas.width;
         const h = dialCanvas.height;
         const cx = w / 2;
@@ -957,7 +1199,6 @@
 
         dctx.clearRect(0, 0, w, h);
 
-        // Outer ring
         dctx.fillStyle = "#10131d";
         dctx.strokeStyle = "rgba(230, 184, 92, 0.45)";
         dctx.lineWidth = 3;
@@ -966,19 +1207,17 @@
         dctx.fill();
         dctx.stroke();
 
-        // Target arc
-        const tRad = ((targetAngle - 90) * Math.PI) / 180;
+        const tRad = ((ak.targetAngle - 90) * Math.PI) / 180;
         const tolRad = (DIAL_TOLERANCE * Math.PI) / 180;
-        const aligned = angleDiff(dialAngle, targetAngle) <= DIAL_TOLERANCE;
+        const aligned = angleDiff(ak.dialAngle, ak.targetAngle) <= DIAL_TOLERANCE;
 
-        dctx.strokeStyle = aligned ? "#4fd1a5" : "#e6b85c";
+        dctx.strokeStyle = aligned || ak.aligned ? "#4fd1a5" : "#e6b85c";
         dctx.lineWidth = 10;
         dctx.lineCap = "round";
         dctx.beginPath();
         dctx.arc(cx, cy, r - 6, tRad - tolRad, tRad + tolRad);
         dctx.stroke();
 
-        // Tick marks
         dctx.strokeStyle = "rgba(255,255,255,0.22)";
         dctx.lineWidth = 1.5;
         for (let i = 0; i < 24; i++) {
@@ -990,9 +1229,8 @@
           dctx.stroke();
         }
 
-        // Pointer needle
-        const pRad = ((dialAngle - 90) * Math.PI) / 180;
-        dctx.strokeStyle = aligned ? "#4fd1a5" : "#ff8c42";
+        const pRad = ((ak.dialAngle - 90) * Math.PI) / 180;
+        dctx.strokeStyle = aligned || ak.aligned ? "#4fd1a5" : "#ff8c42";
         dctx.lineWidth = 4;
         dctx.lineCap = "round";
         dctx.beginPath();
@@ -1000,7 +1238,6 @@
         dctx.lineTo(cx + Math.cos(pRad) * (r - 12), cy + Math.sin(pRad) * (r - 12));
         dctx.stroke();
 
-        // Center hub
         dctx.fillStyle = "#e6b85c";
         dctx.beginPath();
         dctx.arc(cx, cy, 8, 0, Math.PI * 2);
