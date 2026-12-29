@@ -530,12 +530,11 @@
         { x: 118, y: 95,   w: 72, h: 80, label: "SAFE" },
       ];
 
-      // Gentle moving shadow band sweeping horizontally
-      const shadow = {
-        x: -WORLD_W / 2 - 140,
-        width: 190,
-        speed: 48,
-      };
+      // Gentle moving shadow bands sweeping across the crumbling walkways
+      const shadows = [
+        { x: -WORLD_W / 2 - 140, width: 170, speed: 52 },
+        { x: WORLD_W / 2 + 120,  width: 140, speed: -38 },
+      ];
 
       // Solar cycle: alternates between Umbra (full safe regulation) and Penumbra (smaller adjustment)
       const UMBRA_DURATION = 10.0;
@@ -605,7 +604,8 @@
           t.timer = 0;
         });
 
-        shadow.x = -WORLD_W / 2 - 140;
+        shadows[0].x = -WORLD_W / 2 - 140;
+        shadows[1].x = WORLD_W / 2 + 120;
         solarClock = 0;
         activeKilnId = null;
         hasMoved = false;
@@ -635,7 +635,9 @@
       }
 
       function isInShadow(x) {
-        return x >= shadow.x - shadow.width / 2 && x <= shadow.x + shadow.width / 2;
+        return shadows.some(
+          (s) => x >= s.x - s.width / 2 && x <= s.x + s.width / 2
+        );
       }
 
       function updateHud() {
@@ -893,10 +895,14 @@
         solarClock += dt;
         if (safeMessageTimer > 0) safeMessageTimer = Math.max(0, safeMessageTimer - dt);
 
-        // Gentle moving shadow sweep
-        shadow.x += shadow.speed * dt;
-        if (shadow.x - shadow.width / 2 > WORLD_W / 2 + 120) {
-          shadow.x = -WORLD_W / 2 - 140;
+        // Gentle moving shadow sweeps
+        for (const s of shadows) {
+          s.x += s.speed * dt;
+          if (s.speed > 0 && s.x - s.width / 2 > WORLD_W / 2 + 120) {
+            s.x = -WORLD_W / 2 - 140;
+          } else if (s.speed < 0 && s.x + s.width / 2 < -WORLD_W / 2 - 120) {
+            s.x = WORLD_W / 2 + 140;
+          }
         }
 
         // Update crumbling tiles
@@ -1216,6 +1222,16 @@
           ctx.textAlign = "center";
           ctx.fillText(k.done ? k.short + " ✓" : k.short, k.x, k.y + k.r + 20);
 
+          if (!k.done && k.aligned) {
+            ctx.fillStyle = isInShadow(k.x) ? "#b7bcff" : "#4fd1a5";
+            ctx.font = "600 10px system-ui, sans-serif";
+            ctx.fillText(
+              Math.round(k.holdProgress) + "% Hold" + (isInShadow(k.x) ? " • Shadow" : ""),
+              k.x,
+              k.y + k.r + 34
+            );
+          }
+
           if (near && activeKilnId === null) {
             ctx.fillStyle = "#4fd1a5";
             ctx.font = "600 11px system-ui, sans-serif";
@@ -1251,19 +1267,21 @@
         ctx.textAlign = "center";
         ctx.fillText("YOU", player.x, player.y + 4);
 
-        // Gentle moving shadow overlay clipped to floor
+        // Gentle moving shadow overlays clipped to floor
         ctx.save();
         roundRect(ctx, -fw / 2, -fh / 2, fw, fh, 18);
         ctx.clip();
-        const sGrad = ctx.createLinearGradient(
-          shadow.x - shadow.width / 2, 0,
-          shadow.x + shadow.width / 2, 0
-        );
-        sGrad.addColorStop(0, "rgba(18, 20, 48, 0)");
-        sGrad.addColorStop(0.5, "rgba(18, 20, 48, 0.52)");
-        sGrad.addColorStop(1, "rgba(18, 20, 48, 0)");
-        ctx.fillStyle = sGrad;
-        ctx.fillRect(shadow.x - shadow.width / 2, -fh / 2, shadow.width, fh);
+        for (const s of shadows) {
+          const sGrad = ctx.createLinearGradient(
+            s.x - s.width / 2, 0,
+            s.x + s.width / 2, 0
+          );
+          sGrad.addColorStop(0, "rgba(18, 20, 48, 0)");
+          sGrad.addColorStop(0.5, "rgba(18, 20, 48, 0.48)");
+          sGrad.addColorStop(1, "rgba(18, 20, 48, 0)");
+          ctx.fillStyle = sGrad;
+          ctx.fillRect(s.x - s.width / 2, -fh / 2, s.width, fh);
+        }
         ctx.restore();
 
         ctx.restore();
