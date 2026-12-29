@@ -352,6 +352,12 @@
       <div class="step-pill" id="pill-2">3. Kiln #1 (North)</div>
       <div class="step-pill" id="pill-3">4. Kiln #2 (South)</div>
     </div>
+    <div id="solar-widget" style="display:flex; align-items:center; gap:10px; font-size:0.78rem;">
+      <span id="solar-label" style="color:#b7bcff; font-weight:700; min-width:128px; text-align:right;">Umbra • Full Reg</span>
+      <div style="width:110px; height:8px; border-radius:999px; background:rgba(255,255,255,0.1); overflow:hidden; border:1px solid rgba(255,255,255,0.18);">
+        <div id="solar-fill" style="height:100%; width:100%; background:#6c72cb; transition:background 0.25s;"></div>
+      </div>
+    </div>
   </div>
 
   <div id="stage">
@@ -436,6 +442,8 @@
       const consoleEl = document.getElementById("console");
       const consoleTitleEl = document.getElementById("console-title");
       const consolePhaseEl = document.getElementById("console-phase");
+      const solarLabelEl = document.getElementById("solar-label");
+      const solarFillEl = document.getElementById("solar-fill");
       const regSection = document.getElementById("reg-section");
       const dialValEl = document.getElementById("dial-val");
       const targetValEl = document.getElementById("target-val");
@@ -520,6 +528,32 @@
         speed: 48,
       };
 
+      // Solar cycle: alternates between Umbra (full safe regulation) and Penumbra (smaller adjustment)
+      const UMBRA_DURATION = 10.0;
+      const PENUMBRA_DURATION = 8.0;
+      const SOLAR_CYCLE_TOTAL = UMBRA_DURATION + PENUMBRA_DURATION;
+      let solarClock = 0;
+
+      function getSolarPhase() {
+        const t = solarClock % SOLAR_CYCLE_TOTAL;
+        if (t < UMBRA_DURATION) {
+          return {
+            name: "Umbra",
+            isUmbra: true,
+            progress: t / UMBRA_DURATION,
+            controlScale: 1.0,
+            gainScale: 1.0,
+          };
+        }
+        return {
+          name: "Penumbra",
+          isUmbra: false,
+          progress: (t - UMBRA_DURATION) / PENUMBRA_DURATION,
+          controlScale: 0.42,
+          gainScale: 0.6,
+        };
+      }
+
       const DIAL_TOLERANCE = 18;
       let activeKilnId = null;
       let hasMoved = false;
@@ -563,6 +597,7 @@
         });
 
         shadow.x = -WORLD_W / 2 - 140;
+        solarClock = 0;
         activeKilnId = null;
         hasMoved = false;
         allDone = false;
@@ -612,6 +647,12 @@
         else if (activeKilnId === 1) pills[3].classList.add("active");
 
         const ak = activeKiln();
+        const solar = getSolarPhase();
+        solarLabelEl.textContent = solar.isUmbra ? "Umbra • Full Reg" : "Penumbra • Small Adj";
+        solarLabelEl.style.color = solar.isUmbra ? "#b7bcff" : "#f5c469";
+        solarFillEl.style.width = Math.round((1 - solar.progress) * 100) + "%";
+        solarFillEl.style.background = solar.isUmbra ? "#6c72cb" : "#e6b85c";
+
         if (allDone) {
           hudTitle.textContent = "Stage Complete";
           hudDesc.textContent = "Both North and South lane kilns are stabilized.";
@@ -623,7 +664,13 @@
         } else if (ak) {
           const inShadow = isInShadow(ak.x);
           consoleTitleEl.textContent = ak.name;
-          consolePhaseEl.textContent = inShadow ? "Shadow Pass" : "Safe Umbra";
+          consolePhaseEl.textContent = inShadow
+            ? solar.name + " + Shadow"
+            : solar.isUmbra ? "Umbra (100%)" : "Penumbra (42%)";
+          consolePhaseEl.style.borderColor = solar.isUmbra
+            ? "rgba(108, 114, 203, 0.7)"
+            : "rgba(230, 184, 92, 0.75)";
+          consolePhaseEl.style.color = solar.isUmbra ? "#b7bcff" : "#f5c469";
           safeBandEl.style.left = ak.safeMin + "%";
           safeBandEl.style.width = (ak.safeMax - ak.safeMin) + "%";
 
@@ -632,15 +679,19 @@
             hudDesc.textContent = "Align the brass dial with the golden target arc to unlock thermal regulation.";
             hudKeys.innerHTML = 'Hold <kbd>Q</kbd>/<kbd>E</kbd>, <kbd>←</kbd>/<kbd>→</kbd>, drag the dial, or use the buttons.';
           } else {
-            hudTitle.textContent = ak.name + " — Regulation";
-            hudDesc.textContent = inShadow
-              ? "The gentle shadow is cooling this kiln slightly—stoke to stay inside the green band!"
-              : "Keep the needle inside the green safe band until stability reaches 100%.";
+            hudTitle.textContent = ak.name + " — " + solar.name + " Regulation";
+            hudDesc.textContent = solar.isUmbra
+              ? (inShadow
+                  ? "Umbra gives full regulation power. The moving shadow cools slightly—stoke to stay centered!"
+                  : "Umbra active: safe, full-strength regulation. Hold the needle in the green band.")
+              : "Penumbra active: only smaller adjustments (42%) are allowed. Make fine tweaks or wait for Umbra.";
             hudKeys.innerHTML = 'Hold <kbd>W</kbd>/<kbd>↑</kbd> to Stoke (+) or <kbd>S</kbd>/<kbd>↓</kbd> to Vent (−).';
           }
         } else {
-          hudTitle.textContent = "Two-Lane Kiln Floor";
-          hudDesc.textContent = "Navigate the North and South lanes, avoid marked crumbling tiles, and stabilize both kilns.";
+          hudTitle.textContent = "Observe the Solar Cycle — " + solar.name;
+          hudDesc.textContent = solar.isUmbra
+            ? "Umbra phase: safe for full kiln regulation. Cross the lanes to select a kiln."
+            : "Penumbra phase: twilight light limits regulation to smaller adjustments. Plan your timing.";
           hudKeys.innerHTML = 'Move: <kbd>WASD</kbd>/Arrows or click floor • Select Kiln: <kbd>E</kbd> / <kbd>Space</kbd> / click kiln.';
         }
       }
@@ -830,6 +881,7 @@
         const dt = Math.min(0.05, (now - last) / 1000);
         last = now;
         elapsed += dt;
+        solarClock += dt;
         if (safeMessageTimer > 0) safeMessageTimer = Math.max(0, safeMessageTimer - dt);
 
         // Gentle moving shadow sweep
@@ -940,16 +992,18 @@
               ak.dialHold = Math.max(0, ak.dialHold - dt * 0.5);
             }
           } else if (!ak.done) {
+            const solar = getSolarPhase();
             const shadowChill = isInShadow(ak.x) ? -6.5 : 0;
             const drift = Math.sin(elapsed * 0.8 + ak.id) * 5.0 - 0.8 + shadowChill;
-            let control = holdTempDir * 30;
-            if (keys.has("w") || keys.has("arrowup")) control += 30;
-            if (keys.has("s") || keys.has("arrowdown")) control -= 30;
+            let rawControl = holdTempDir * 30;
+            if (keys.has("w") || keys.has("arrowup")) rawControl += 30;
+            if (keys.has("s") || keys.has("arrowdown")) rawControl -= 30;
+            const control = rawControl * solar.controlScale;
 
             ak.temp = Math.max(10, Math.min(95, ak.temp + (drift + control) * dt));
 
             if (ak.temp >= ak.safeMin && ak.temp <= ak.safeMax) {
-              ak.holdProgress = Math.min(100, ak.holdProgress + 25 * dt);
+              ak.holdProgress = Math.min(100, ak.holdProgress + 25 * solar.gainScale * dt);
               if (ak.holdProgress >= 100) {
                 ak.done = true;
                 if (kilns.every((k) => k.done)) {
@@ -981,9 +1035,13 @@
         const { cx, cy, scale, w, h } = worldTransform();
         ctx.clearRect(0, 0, w, h);
 
+        const solar = getSolarPhase();
         const bgGrad = ctx.createRadialGradient(cx, cy - 40, 30, cx, cy, Math.max(w, h) * 0.72);
-        bgGrad.addColorStop(0, "rgba(108, 114, 203, 0.16)");
-        bgGrad.addColorStop(0.55, "rgba(20, 24, 38, 0.96)");
+        bgGrad.addColorStop(
+          0,
+          solar.isUmbra ? "rgba(108, 114, 203, 0.22)" : "rgba(230, 184, 92, 0.16)"
+        );
+        bgGrad.addColorStop(0.55, solar.isUmbra ? "rgba(18, 22, 36, 0.96)" : "rgba(30, 26, 28, 0.96)");
         bgGrad.addColorStop(1, "#0a0c12");
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, w, h);
