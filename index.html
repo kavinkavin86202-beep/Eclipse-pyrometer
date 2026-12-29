@@ -533,6 +533,8 @@
 
       // No straight lane dividers on the circular balcony (central void replaces them)
       const dividers = [];
+      // Exit gate on the circular balcony (unlocks only after all 3 kiln zones are stabilized)
+      const EXIT = { x: 0, y: 212, r: 28 };
 
       // Marked crumbling tiles along the narrow circular balcony passages (2.0s collapse)
       const CRUMBLE_TIME = 2.0;
@@ -1025,6 +1027,12 @@
             player.lastSafeX = player.x;
             player.lastSafeY = player.y;
           }
+          // Check Exit gate once all 3 kilns are stabilized
+          if (kilns.every((k) => k.done) && dist(player.x, player.y, EXIT.x, EXIT.y) <= EXIT.r + player.r * 0.6) {
+            allDone = true;
+            closeStation();
+            completeModal.classList.add("visible");
+          }
         }
 
         // Active kiln dial & regulation
@@ -1069,11 +1077,7 @@
               ak.holdProgress = Math.min(100, ak.holdProgress + 25 * solar.gainScale * dt);
               if (ak.holdProgress >= 100) {
                 ak.done = true;
-                if (kilns.every((k) => k.done)) {
-                  allDone = true;
-                  closeStation();
-                  completeModal.classList.add("visible");
-                }
+                closeStation();
               }
             } else {
               ak.holdProgress = Math.max(0, ak.holdProgress - 5.5 * dt);
@@ -1212,7 +1216,23 @@
           ctx.restore();
         }
 
-        // Draw both kilns
+        // Exit gate (locked until all 3 kilns are stabilized)
+        const doneCount = kilns.filter((k) => k.done).length;
+        const exitOpen = doneCount === kilns.length;
+        ctx.beginPath();
+        ctx.arc(EXIT.x, EXIT.y, EXIT.r, 0, Math.PI * 2);
+        ctx.fillStyle = exitOpen ? "rgba(79, 209, 165, 0.28)" : "rgba(255, 107, 129, 0.14)";
+        ctx.strokeStyle = exitOpen ? "#4fd1a5" : "rgba(255, 107, 129, 0.7)";
+        ctx.lineWidth = exitOpen ? 3.5 : 2.5;
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = exitOpen ? "#4fd1a5" : "#ff8fa3";
+        ctx.font = "700 10px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(exitOpen ? "EXIT OPEN" : `EXIT ${doneCount}/3`, EXIT.x, EXIT.y + 4);
+
+        // Draw all three kilns
         const pulse = 0.5 + 0.5 * Math.sin(elapsed * 3.5);
         for (const k of kilns) {
           const dKiln = dist(player.x, player.y, k.x, k.y);
