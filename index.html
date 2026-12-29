@@ -347,10 +347,9 @@
       Eclipse Pyrometer
     </div>
     <div class="steps">
-      <div class="step-pill active" id="pill-0">1. Move Lanes</div>
-      <div class="step-pill" id="pill-1">2. Select Kiln</div>
-      <div class="step-pill" id="pill-2">3. Kiln #1 (North)</div>
-      <div class="step-pill" id="pill-3">4. Kiln #2 (South)</div>
+      <div class="step-pill active" id="pill-0">1. Kiln #1 (North)</div>
+      <div class="step-pill" id="pill-1">2. Kiln #2 (Center)</div>
+      <div class="step-pill" id="pill-2">3. Kiln #3 (South)</div>
     </div>
     <div id="solar-widget" style="display:flex; align-items:center; gap:10px; font-size:0.78rem;">
       <span id="solar-label" style="color:#b7bcff; font-weight:700; min-width:128px; text-align:right;">Umbra • Full Reg</span>
@@ -416,13 +415,13 @@
 
     <div id="complete-modal">
       <div class="modal-card">
-        <h2>Both Kilns Stabilized</h2>
-        <p>You crossed both lanes, navigated the crumbling tiles and moving eclipse shadow, and regulated both pyrometers.</p>
+        <h2>All Three Kilns Stabilized</h2>
+        <p>You crossed all three lanes, navigated the crumbling tiles and frequent moving shadows, and regulated every pyrometer.</p>
         <div class="checklist">
-          <div><span>✓</span> Crossed North &amp; South kiln lanes</div>
-          <div><span>✓</span> Avoided / timed marked crumbling tiles</div>
-          <div><span>✓</span> Adapted to the gentle moving shadow</div>
-          <div><span>✓</span> Aligned &amp; regulated Kiln #1 and Kiln #2</div>
+          <div><span>✓</span> Kiln #1 (North) aligned &amp; regulated</div>
+          <div><span>✓</span> Kiln #2 (Center) aligned &amp; regulated</div>
+          <div><span>✓</span> Kiln #3 (South) aligned &amp; regulated</div>
+          <div><span>✓</span> Mastered solar cycle &amp; shadow timing</div>
         </div>
         <button class="primary" id="btn-restart" style="width:100%; padding:10px;">Practice Again</button>
       </div>
@@ -458,24 +457,21 @@
         document.getElementById("pill-0"),
         document.getElementById("pill-1"),
         document.getElementById("pill-2"),
-        document.getElementById("pill-3"),
       ];
 
-      // Logical world coordinates: two separate lanes (North & South)
-      const WORLD_W = 920;
-      const WORLD_H = 540;
-      const DIVIDER_Y = 0;
-      const DIVIDER_H = 28;
+      // Logical world coordinates: three separated kiln zones (North, Center, South)
+      const WORLD_W = 940;
+      const WORLD_H = 560;
 
       const kilns = [
         {
           id: 0,
           name: "Kiln #1 (North)",
           short: "KILN #1",
-          x: 240,
-          y: -135,
-          r: 50,
-          interactR: 120,
+          x: 270,
+          y: -170,
+          r: 44,
+          interactR: 112,
           dialAngle: 45,
           targetAngle: 210,
           aligned: false,
@@ -488,12 +484,30 @@
         },
         {
           id: 1,
-          name: "Kiln #2 (South)",
+          name: "Kiln #2 (Center)",
           short: "KILN #2",
-          x: 240,
-          y: 135,
-          r: 50,
-          interactR: 120,
+          x: 270,
+          y: 0,
+          r: 44,
+          interactR: 112,
+          dialAngle: 170,
+          targetAngle: 35,
+          aligned: false,
+          dialHold: 0,
+          temp: 58,
+          safeMin: 40,
+          safeMax: 66,
+          holdProgress: 0,
+          done: false,
+        },
+        {
+          id: 2,
+          name: "Kiln #3 (South)",
+          short: "KILN #3",
+          x: 270,
+          y: 170,
+          r: 44,
+          interactR: 112,
           dialAngle: 310,
           targetAngle: 125,
           aligned: false,
@@ -506,34 +520,42 @@
         },
       ];
 
+      // Two horizontal lane dividers separating North, Center, and South zones
+      const dividers = [
+        { x: -160, y: -90, w: WORLD_W / 2 + 140, h: 18 },
+        { x: -160, y: 74,  w: WORLD_W / 2 + 140, h: 18 },
+      ];
+
       // Marked crumbling tiles (collapse after 2.0 seconds)
       const CRUMBLE_TIME = 2.0;
       const RESPAWN_TIME = 2.6;
       const crumblingTiles = [
-        // North lane crossing (multiple tiles)
-        { x: -210, y: -195, w: 68, h: 68, state: "solid", timer: 0 },
-        { x: -125, y: -175, w: 68, h: 68, state: "solid", timer: 0 },
-        { x: -40,  y: -135, w: 68, h: 68, state: "solid", timer: 0 },
-        { x: -125, y: -95,  w: 68, h: 68, state: "solid", timer: 0 },
-        { x: 45,   y: -195, w: 68, h: 68, state: "solid", timer: 0 },
-        // South lane crossing (multiple tiles)
-        { x: -210, y: 125,  w: 68, h: 68, state: "solid", timer: 0 },
-        { x: -125, y: 105,  w: 68, h: 68, state: "solid", timer: 0 },
-        { x: -40,  y: 65,   w: 68, h: 68, state: "solid", timer: 0 },
-        { x: -125, y: 25,   w: 68, h: 68, state: "solid", timer: 0 },
-        { x: 45,   y: 125,  w: 68, h: 68, state: "solid", timer: 0 },
+        // North lane crossing
+        { x: -200, y: -210, w: 64, h: 64, state: "solid", timer: 0 },
+        { x: -110, y: -195, w: 64, h: 64, state: "solid", timer: 0 },
+        { x: -20,  y: -175, w: 64, h: 64, state: "solid", timer: 0 },
+        // Center lane crossing
+        { x: -195, y: -32,  w: 64, h: 64, state: "solid", timer: 0 },
+        { x: -95,  y: -32,  w: 64, h: 64, state: "solid", timer: 0 },
+        { x: 5,    y: -32,  w: 64, h: 64, state: "solid", timer: 0 },
+        // South lane crossing
+        { x: -200, y: 145,  w: 64, h: 64, state: "solid", timer: 0 },
+        { x: -110, y: 130,  w: 64, h: 64, state: "solid", timer: 0 },
+        { x: -20,  y: 115,  w: 64, h: 64, state: "solid", timer: 0 },
       ];
 
       // Safe standing areas right beside each pyrometer station
       const safePads = [
-        { x: 118, y: -175, w: 72, h: 80, label: "SAFE" },
-        { x: 118, y: 95,   w: 72, h: 80, label: "SAFE" },
+        { x: 145, y: -205, w: 68, h: 70, label: "SAFE" },
+        { x: 145, y: -35,  w: 68, h: 70, label: "SAFE" },
+        { x: 145, y: 135,  w: 68, h: 70, label: "SAFE" },
       ];
 
-      // Gentle moving shadow bands sweeping across the crumbling walkways
+      // More frequent moving shadow bands sweeping across all three lanes
       const shadows = [
-        { x: -WORLD_W / 2 - 140, width: 170, speed: 52 },
-        { x: WORLD_W / 2 + 120,  width: 140, speed: -38 },
+        { x: -WORLD_W / 2 - 120, width: 155, speed: 95 },
+        { x: 40,                 width: 130, speed: -82 },
+        { x: WORLD_W / 2 + 120,  width: 140, speed: -68 },
       ];
 
       // Solar cycle: alternates between Umbra (full safe regulation) and Penumbra (smaller adjustment)
