@@ -698,6 +698,20 @@
         );
       }
 
+      function getPriorityKiln() {
+        let best = null;
+        let minMargin = Infinity;
+        for (const k of kilns) {
+          if (k.done) continue;
+          const margin = k.limitTemp - k.temp;
+          if (margin < minMargin) {
+            minMargin = margin;
+            best = k;
+          }
+        }
+        return best;
+      }
+
       function updateHud() {
         pills.forEach((p, i) => {
           p.classList.remove("active", "done");
@@ -1089,6 +1103,14 @@
           }
         }
 
+        // Gradual ambient temperature increase across all unfinished kilns
+        for (const k of kilns) {
+          if (k.done || activeKilnId === k.id) continue;
+          const shadowChill = isInShadow(k.x) ? -1.4 : 0;
+          const riseRate = 0.9 + k.id * 0.25 + shadowChill;
+          k.temp = Math.max(15, Math.min(k.limitTemp - 1, k.temp + riseRate * dt));
+        }
+
         // Active kiln dial & regulation
         const ak = activeKiln();
         if (ak && !allDone) {
@@ -1324,6 +1346,7 @@
         }
 
         // Draw all three kilns
+        const priorityKiln = getPriorityKiln();
         const pulse = 0.5 + 0.5 * Math.sin(elapsed * 3.5);
         for (const k of kilns) {
           const dKiln = dist(player.x, player.y, k.x, k.y);
@@ -1378,6 +1401,11 @@
             ctx.font = "700 11px system-ui, sans-serif";
             ctx.textAlign = "center";
             ctx.fillText("⚠ LIMIT " + k.limitTemp + "%", k.x, k.y - k.r - 22);
+          } else if (priorityKiln && priorityKiln.id === k.id) {
+            ctx.fillStyle = "#f5c469";
+            ctx.font = "700 10px system-ui, sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText("▼ ATTEND FIRST", k.x, k.y - k.r - 22);
           }
 
           ctx.fillStyle = "#ece6d8";
