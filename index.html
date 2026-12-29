@@ -506,19 +506,28 @@
         },
       ];
 
-      // Marked crumbling tiles along both lane approaches
-      const CRUMBLE_TIME = 1.4;
-      const RESPAWN_TIME = 2.4;
+      // Marked crumbling tiles (collapse after 2.0 seconds)
+      const CRUMBLE_TIME = 2.0;
+      const RESPAWN_TIME = 2.6;
       const crumblingTiles = [
-        // North lane crossing
-        { x: -120, y: -175, w: 72, h: 72, state: "solid", timer: 0 },
-        { x: -30,  y: -125, w: 72, h: 72, state: "solid", timer: 0 },
-        // South lane crossing
-        { x: -120, y: 105,  w: 72, h: 72, state: "solid", timer: 0 },
-        { x: -30,  y: 55,   w: 72, h: 72, state: "solid", timer: 0 },
-        // Mid-lane optional shortcuts
-        { x: 75,   y: -165, w: 68, h: 68, state: "solid", timer: 0 },
-        { x: 75,   y: 95,   w: 68, h: 68, state: "solid", timer: 0 },
+        // North lane crossing (multiple tiles)
+        { x: -210, y: -195, w: 68, h: 68, state: "solid", timer: 0 },
+        { x: -125, y: -175, w: 68, h: 68, state: "solid", timer: 0 },
+        { x: -40,  y: -135, w: 68, h: 68, state: "solid", timer: 0 },
+        { x: -125, y: -95,  w: 68, h: 68, state: "solid", timer: 0 },
+        { x: 45,   y: -195, w: 68, h: 68, state: "solid", timer: 0 },
+        // South lane crossing (multiple tiles)
+        { x: -210, y: 125,  w: 68, h: 68, state: "solid", timer: 0 },
+        { x: -125, y: 105,  w: 68, h: 68, state: "solid", timer: 0 },
+        { x: -40,  y: 65,   w: 68, h: 68, state: "solid", timer: 0 },
+        { x: -125, y: 25,   w: 68, h: 68, state: "solid", timer: 0 },
+        { x: 45,   y: 125,  w: 68, h: 68, state: "solid", timer: 0 },
+      ];
+
+      // Safe standing areas right beside each pyrometer station
+      const safePads = [
+        { x: 118, y: -175, w: 72, h: 80, label: "SAFE" },
+        { x: 118, y: 95,   w: 72, h: 80, label: "SAFE" },
       ];
 
       // Gentle moving shadow band sweeping horizontally
@@ -660,7 +669,7 @@
         } else if (safeMessageTimer > 0) {
           hudTitle.textContent = "Tile Crumbled";
           hudDesc.textContent = "You stepped back onto solid stone. Wait for the tile to reform or walk around it.";
-          hudKeys.innerHTML = "Cracked amber tiles shake for 1.4s before dropping.";
+          hudKeys.innerHTML = "Cracked amber tiles shake for 2.0s before dropping.";
         } else if (ak) {
           const inShadow = isInShadow(ak.x);
           consoleTitleEl.textContent = ak.name;
@@ -1092,6 +1101,21 @@
         roundRect(ctx, -160, DIVIDER_Y - DIVIDER_H / 2, fw / 2 + 140, DIVIDER_H, 8);
         ctx.fill();
         ctx.stroke();
+
+        // Safe standing areas near pyrometer stations
+        for (const p of safePads) {
+          ctx.fillStyle = "rgba(79, 209, 165, 0.14)";
+          ctx.strokeStyle = "rgba(79, 209, 165, 0.72)";
+          ctx.lineWidth = 2.5;
+          roundRect(ctx, p.x, p.y, p.w, p.h, 10);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "rgba(79, 209, 165, 0.85)";
+          ctx.font = "700 10px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(p.label, p.x + p.w / 2, p.y + p.h / 2 + 4);
+        }
 
         // Marked crumbling tiles
         for (const t of crumblingTiles) {
