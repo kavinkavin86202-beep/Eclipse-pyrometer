@@ -347,9 +347,10 @@
       Eclipse Pyrometer
     </div>
     <div class="steps">
-      <div class="step-pill active" id="pill-0">1. Kiln #1 (North)</div>
-      <div class="step-pill" id="pill-1">2. Kiln #2 (Center)</div>
-      <div class="step-pill" id="pill-2">3. Kiln #3 (South)</div>
+      <div class="step-pill active" id="pill-0">K1 North</div>
+      <div class="step-pill" id="pill-1">K2 East</div>
+      <div class="step-pill" id="pill-2">K3 South</div>
+      <div class="step-pill" id="pill-3">K4 West</div>
     </div>
     <div id="solar-widget" style="display:flex; align-items:center; gap:10px; font-size:0.78rem;">
       <span id="solar-label" style="color:#b7bcff; font-weight:700; min-width:128px; text-align:right;">Umbra • Full Reg</span>
@@ -419,13 +420,13 @@
 
     <div id="complete-modal">
       <div class="modal-card">
-        <h2>All Three Kilns Stabilized</h2>
-        <p>You crossed all three lanes, navigated the crumbling tiles and frequent moving shadows, and regulated every pyrometer.</p>
+        <h2>All Four Kilns Stabilized</h2>
+        <p>You prioritized the hottest fragile cores across the circular balcony, navigated the crumbling bridges and shifting shadows, and reached the unlocked exit.</p>
         <div class="checklist">
-          <div><span>✓</span> Kiln #1 (North) aligned &amp; regulated</div>
-          <div><span>✓</span> Kiln #2 (Center) aligned &amp; regulated</div>
-          <div><span>✓</span> Kiln #3 (South) aligned &amp; regulated</div>
-          <div><span>✓</span> Mastered solar cycle &amp; shadow timing</div>
+          <div><span>✓</span> Kiln #1 (North) — 45%–68% safe range</div>
+          <div><span>✓</span> Kiln #2 (East) — 36%–58% safe range</div>
+          <div><span>✓</span> Kiln #3 (South) — 50%–72% safe range</div>
+          <div><span>✓</span> Kiln #4 (West) — 42%–62% safe range</div>
         </div>
         <button class="primary" id="btn-restart" style="width:100%; padding:10px;">Practice Again</button>
       </div>
@@ -463,9 +464,10 @@
         document.getElementById("pill-0"),
         document.getElementById("pill-1"),
         document.getElementById("pill-2"),
+        document.getElementById("pill-3"),
       ];
 
-      // Logical world coordinates: circular balcony with central void & 3 kiln zones
+      // Logical world coordinates: circular balcony with central void & 4 kiln zones
       const WORLD_W = 860;
       const WORLD_H = 580;
       const BALCONY_R = 258;
@@ -478,16 +480,16 @@
           short: "KILN #1",
           x: 0,
           y: -188,
-          r: 40,
-          interactR: 105,
+          r: 36,
+          interactR: 98,
           dialAngle: 45,
           targetAngle: 210,
           aligned: false,
           dialHold: 0,
-          temp: 40,
+          temp: 44,
           safeMin: 45,
-          safeMax: 70,
-          limitTemp: 82,
+          safeMax: 68,
+          limitTemp: 80,
           holdProgress: 0,
           done: false,
         },
@@ -495,37 +497,56 @@
           id: 1,
           name: "Kiln #2 (East)",
           short: "KILN #2",
-          x: 164,
-          y: 95,
-          r: 40,
-          interactR: 105,
+          x: 188,
+          y: 0,
+          r: 36,
+          interactR: 98,
           dialAngle: 170,
           targetAngle: 35,
           aligned: false,
           dialHold: 0,
-          temp: 58,
-          safeMin: 40,
-          safeMax: 64,
-          limitTemp: 74,
+          temp: 56,
+          safeMin: 36,
+          safeMax: 58,
+          limitTemp: 72,
           holdProgress: 0,
           done: false,
         },
         {
           id: 2,
-          name: "Kiln #3 (West)",
+          name: "Kiln #3 (South)",
           short: "KILN #3",
-          x: -164,
-          y: 95,
-          r: 40,
-          interactR: 105,
+          x: 0,
+          y: 188,
+          r: 36,
+          interactR: 98,
+          dialAngle: 255,
+          targetAngle: 95,
+          aligned: false,
+          dialHold: 0,
+          temp: 66,
+          safeMin: 50,
+          safeMax: 72,
+          limitTemp: 84,
+          holdProgress: 0,
+          done: false,
+        },
+        {
+          id: 3,
+          name: "Kiln #4 (West)",
+          short: "KILN #4",
+          x: -188,
+          y: 0,
+          r: 36,
+          interactR: 98,
           dialAngle: 310,
           targetAngle: 125,
           aligned: false,
           dialHold: 0,
-          temp: 64,
+          temp: 60,
           safeMin: 42,
-          safeMax: 66,
-          limitTemp: 78,
+          safeMax: 62,
+          limitTemp: 76,
           holdProgress: 0,
           done: false,
         },
@@ -536,10 +557,10 @@
       // Exit gate on the circular balcony (unlocks only after all 3 kiln zones are stabilized)
       const EXIT = { x: 0, y: 212, r: 28 };
 
-      // Two pyrometer stations: each controls specific kiln zones
+      // Two pyrometer stations: each controls two specific kiln zones
       const stations = [
-        { id: 0, name: "Station A", x: -130, y: -18, r: 22, interactR: 78, kilnIds: [0, 2], label: "PYRO A (K1, K3)" },
-        { id: 1, name: "Station B", x: 130,  y: -18, r: 22, interactR: 78, kilnIds: [1],    label: "PYRO B (K2)" },
+        { id: 0, name: "Station A", x: -125, y: -96, r: 20, interactR: 76, kilnIds: [0, 3], label: "PYRO A (K1, K4)" },
+        { id: 1, name: "Station B", x: 125,  y: 96,  r: 20, interactR: 76, kilnIds: [1, 2], label: "PYRO B (K2, K3)" },
       ];
       let activeStationId = null;
 
@@ -649,13 +670,21 @@
         kilns[1].holdProgress = 0;
         kilns[1].done = false;
 
-        kilns[2].dialAngle = 310;
-        kilns[2].targetAngle = 125;
+        kilns[2].dialAngle = 255;
+        kilns[2].targetAngle = 95;
         kilns[2].aligned = false;
         kilns[2].dialHold = 0;
-        kilns[2].temp = 64;
+        kilns[2].temp = 66;
         kilns[2].holdProgress = 0;
         kilns[2].done = false;
+
+        kilns[3].dialAngle = 310;
+        kilns[3].targetAngle = 125;
+        kilns[3].aligned = false;
+        kilns[3].dialHold = 0;
+        kilns[3].temp = 60;
+        kilns[3].holdProgress = 0;
+        kilns[3].done = false;
 
         crumblingTiles.forEach((t) => {
           t.state = "solid";
@@ -701,12 +730,11 @@
 
       function getPriorityKiln() {
         let best = null;
-        let minMargin = Infinity;
+        let maxTemp = -Infinity;
         for (const k of kilns) {
           if (k.done) continue;
-          const margin = k.limitTemp - k.temp;
-          if (margin < minMargin) {
-            minMargin = margin;
+          if (k.temp > maxTemp) {
+            maxTemp = k.temp;
             best = k;
           }
         }
@@ -1315,7 +1343,7 @@
         ctx.fillStyle = exitOpen ? "#4fd1a5" : "#ff8fa3";
         ctx.font = "700 10px system-ui, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(exitOpen ? "EXIT OPEN" : `EXIT ${doneCount}/3`, EXIT.x, EXIT.y + 4);
+        ctx.fillText(exitOpen ? "EXIT OPEN" : `EXIT ${doneCount}/4`, EXIT.x, EXIT.y + 4);
 
         // Draw tether lines linking each pyrometer station to its controlled kiln zones
         for (const st of stations) {
@@ -1414,7 +1442,7 @@
             ctx.fillStyle = "#f5c469";
             ctx.font = "700 10px system-ui, sans-serif";
             ctx.textAlign = "center";
-            ctx.fillText("▼ ATTEND FIRST", k.x, k.y - k.r - 22);
+            ctx.fillText("🔥 HOTTEST", k.x, k.y - k.r - 22);
           }
 
           ctx.fillStyle = "#ece6d8";
