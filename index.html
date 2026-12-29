@@ -536,6 +536,13 @@
       // Exit gate on the circular balcony (unlocks only after all 3 kiln zones are stabilized)
       const EXIT = { x: 0, y: 212, r: 28 };
 
+      // Two pyrometer stations: each controls specific kiln zones
+      const stations = [
+        { id: 0, name: "Station A", x: -130, y: -18, r: 22, interactR: 78, kilnIds: [0, 2], label: "PYRO A (K1, K3)" },
+        { id: 1, name: "Station B", x: 130,  y: -18, r: 22, interactR: 78, kilnIds: [1],    label: "PYRO B (K2)" },
+      ];
+      let activeStationId = null;
+
       // Marked crumbling tiles along the narrow circular balcony passages (2.0s collapse)
       const CRUMBLE_TIME = 2.0;
       const RESPAWN_TIME = 2.6;
@@ -783,9 +790,15 @@
         return d > 180 ? 360 - d : d;
       }
 
-      function openStation(id) {
-        activeKilnId = id;
-        const ak = kilns[id];
+      function openStation(kilnId, stationId = null) {
+        if (stationId !== null) {
+          activeStationId = stationId;
+        } else {
+          const owner = stations.find((s) => s.kilnIds.includes(kilnId));
+          activeStationId = owner ? owner.id : null;
+        }
+        activeKilnId = kilnId;
+        const ak = kilns[kilnId];
         consoleEl.classList.add("visible");
         regSection.style.display = ak.aligned ? "flex" : "none";
         updateHud();
@@ -793,8 +806,22 @@
 
       function closeStation() {
         activeKilnId = null;
+        activeStationId = null;
         consoleEl.classList.remove("visible");
         updateHud();
+      }
+
+      function findNearestStationInRange() {
+        let best = null;
+        let bestD = Infinity;
+        for (const st of stations) {
+          const d = dist(player.x, player.y, st.x, st.y);
+          if (d <= st.interactR && d < bestD) {
+            best = st;
+            bestD = d;
+          }
+        }
+        return best;
       }
 
       function findNearestKilnInRange() {
@@ -823,8 +850,13 @@
         }
 
         if (activeKilnId === null && (k === "e" || k === "enter" || k === " ")) {
-          const near = findNearestKilnInRange();
-          if (near) openStation(near.id);
+          const nearSt = findNearestStationInRange();
+          if (nearSt) {
+            openStation(nearSt.kilnIds[0], nearSt.id);
+          } else {
+            const near = findNearestKilnInRange();
+            if (near) openStation(near.id);
+          }
         }
       });
 
@@ -835,6 +867,18 @@
       worldCanvas.addEventListener("pointerdown", (e) => {
         const rect = worldCanvas.getBoundingClientRect();
         const pt = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+
+        // Check if clicking a pyrometer station
+        for (const st of stations) {
+          if (dist(pt.x, pt.y, st.x, st.y) <= st.r + 18) {
+            if (dist(player.x, player.y, st.x, st.y) <= st.interactR) {
+              openStation(st.kilnIds[0], st.id);
+            } else {
+              player.target = { x: st.x, y: st.y + 36 };
+            }
+            return;
+          }
+        }
 
         // Check if clicking a kiln
         for (const k of kilns) {
@@ -1231,6 +1275,43 @@
         ctx.font = "700 10px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.fillText(exitOpen ? "EXIT OPEN" : `EXIT ${doneCount}/3`, EXIT.x, EXIT.y + 4);
+
+        // Draw tether lines linking each pyrometer station to its controlled kiln zones
+        for (const st of stations) {
+          for (const kid of st.kilnIds) {
+            const k = kilns[kid];
+            ctx.beginPath();
+            ctx.moveTo(st.x, st.y);
+            ctx.lineTo(k.x, k.y);
+            ctx.setLineDash([5, 7]);
+            ctx.strokeStyle = k.done
+              ? "rgba(79, 209, 165, 0.45)"
+              : (activeStationId === st.id ? "rgba(230, 184, 92, 0.7)" : "rgba(230, 184, 92, 0.28)");
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+        }
+
+        // Draw the two pyrometer stations
+        for (const st of stations) {
+          const nearSt = dist(player.x, player.y, st.x, st.y) <= st.interactR;
+          ctx.fillStyle = "#141926";
+          ctx.strokeStyle = activeStationId === st.id || nearSt ? "#4fd1a5" : "#e6b85c";
+          ctx.lineWidth = activeStationId === st.id ? 3.5 : 2.5;
+          roundRect(ctx, st.x - st.r, st.y - st.r, st.r * 2, st.r * 2, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#ece6d8";
+          ctx.font = "700 9px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(st.label, st.x, st.y + st.r + 14);
+          if (nearSt && activeKilnId === null) {
+            ctx.fillStyle = "#4fd1a5";
+            ctx.fillText("[E] Use", st.x, st.y - st.r - 8);
+          }
+        }
 
         // Draw all three kilns
         const pulse = 0.5 + 0.5 * Math.sin(elapsed * 3.5);
