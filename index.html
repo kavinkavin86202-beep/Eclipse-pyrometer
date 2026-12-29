@@ -543,27 +543,37 @@
       ];
       let activeStationId = null;
 
-      // Marked crumbling tiles along the narrow circular balcony passages (2.0s collapse)
+      // Marked crumbling bridges along the narrow circular balcony routes (2.0s collapse)
       const CRUMBLE_TIME = 2.0;
       const RESPAWN_TIME = 2.6;
       const crumblingTiles = [
-        // NW passage
-        { x: -158, y: -135, w: 58, h: 58, state: "solid", timer: 0 },
-        { x: -195, y: -62,  w: 58, h: 58, state: "solid", timer: 0 },
-        // NE passage
-        { x: 100,  y: -135, w: 58, h: 58, state: "solid", timer: 0 },
-        { x: 137,  y: -62,  w: 58, h: 58, state: "solid", timer: 0 },
-        // South passage
-        { x: -85,  y: 148,  w: 58, h: 58, state: "solid", timer: 0 },
-        { x: 27,   y: 148,  w: 58, h: 58, state: "solid", timer: 0 },
-        { x: -29,  y: 175,  w: 58, h: 58, state: "solid", timer: 0 },
+        // NW crumbling bridge
+        { x: -162, y: -140, w: 54, h: 54, state: "solid", timer: 0 },
+        { x: -198, y: -78,  w: 54, h: 54, state: "solid", timer: 0 },
+        { x: -112, y: -182, w: 54, h: 54, state: "solid", timer: 0 },
+        // NE crumbling bridge
+        { x: 108,  y: -140, w: 54, h: 54, state: "solid", timer: 0 },
+        { x: 144,  y: -78,  w: 54, h: 54, state: "solid", timer: 0 },
+        { x: 58,   y: -182, w: 54, h: 54, state: "solid", timer: 0 },
+        // SW & SE crumbling bridges
+        { x: -192, y: 122,  w: 54, h: 54, state: "solid", timer: 0 },
+        { x: 138,  y: 122,  w: 54, h: 54, state: "solid", timer: 0 },
+        // South crumbling bridge
+        { x: -92,  y: 152,  w: 54, h: 54, state: "solid", timer: 0 },
+        { x: 38,   y: 152,  w: 54, h: 54, state: "solid", timer: 0 },
+        { x: -27,  y: 146,  w: 54, h: 54, state: "solid", timer: 0 },
       ];
 
-      // Safe standing pads tucked next to each kiln alcove on the circular balcony
+      // Safe standing & resting tiles tucked beside kilns and between narrow crumbling bridges
       const safePads = [
         { x: -28,  y: -136, w: 56, h: 42, label: "SAFE" },
         { x: 88,   y: 46,   w: 56, h: 42, label: "SAFE" },
         { x: -144, y: 46,   w: 56, h: 42, label: "SAFE" },
+        // Mid-route resting tiles
+        { x: -214, y: -12,  w: 44, h: 40, label: "REST" },
+        { x: 170,  y: -12,  w: 44, h: 40, label: "REST" },
+        { x: -120, y: 186,  w: 46, h: 36, label: "REST" },
+        { x: 74,   y: 186,  w: 46, h: 36, label: "REST" },
       ];
 
       // Faster moving shadow bands sweeping across all three lanes
