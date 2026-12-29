@@ -583,10 +583,11 @@
         { x: WORLD_W / 2 + 120,  width: 140, speed: -96 },
       ];
 
-      // Faster solar cycle: requires planning adjustments for Umbra windows
-      const UMBRA_DURATION = 6.5;
+      // Shorter Umbra windows (4.0s) with Penumbra (5.5s) and clear pre-shift warning
+      const UMBRA_DURATION = 4.0;
       const PENUMBRA_DURATION = 5.5;
       const SOLAR_CYCLE_TOTAL = UMBRA_DURATION + PENUMBRA_DURATION;
+      const SHIFT_WARN_WINDOW = 1.8;
       let solarClock = 0;
 
       function getSolarPhase() {
@@ -721,10 +722,15 @@
 
         const ak = activeKiln();
         const solar = getSolarPhase();
-        solarLabelEl.textContent = (solar.isUmbra ? "Umbra • " : "Penumbra • ") + solar.remaining.toFixed(1) + "s";
-        solarLabelEl.style.color = solar.isUmbra ? "#b7bcff" : "#f5c469";
+        const shiftSoon = solar.remaining <= SHIFT_WARN_WINDOW;
+        solarLabelEl.textContent = shiftSoon
+          ? `⚠ ${solar.isUmbra ? "PENUMBRA" : "UMBRA"} IN ${solar.remaining.toFixed(1)}s`
+          : (solar.isUmbra ? "Umbra • " : "Penumbra • ") + solar.remaining.toFixed(1) + "s";
+        solarLabelEl.style.color = shiftSoon
+          ? (Math.sin(elapsed * 14) > 0 ? "#ff8fa3" : "#f5c469")
+          : (solar.isUmbra ? "#b7bcff" : "#f5c469");
         solarFillEl.style.width = Math.round((1 - solar.progress) * 100) + "%";
-        solarFillEl.style.background = solar.isUmbra ? "#6c72cb" : "#e6b85c";
+        solarFillEl.style.background = shiftSoon ? "#ff6b81" : (solar.isUmbra ? "#6c72cb" : "#e6b85c");
 
         if (allDone) {
           hudTitle.textContent = "Stage Complete";
@@ -1216,19 +1222,22 @@
           ctx.stroke();
         }
 
-        // Inner abyss / eclipse well (creates the narrow circular passages)
+        // Inner abyss / eclipse well (pulses brightly before a shadow phase shift)
+        const shiftSoon = solar.remaining <= SHIFT_WARN_WINDOW;
         ctx.fillStyle = "#080a10";
-        ctx.strokeStyle = "rgba(108, 114, 203, 0.48)";
-        ctx.lineWidth = 3;
+        ctx.strokeStyle = shiftSoon
+          ? (Math.sin(elapsed * 14) > 0 ? "#ff6b81" : "#f5c469")
+          : "rgba(108, 114, 203, 0.48)";
+        ctx.lineWidth = shiftSoon ? 5 : 3;
         ctx.beginPath();
         ctx.arc(0, 0, INNER_VOID_R, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = "rgba(183, 188, 255, 0.35)";
+        ctx.fillStyle = shiftSoon ? "#ff8fa3" : "rgba(183, 188, 255, 0.35)";
         ctx.font = "700 11px system-ui, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("ECLIPSE WELL", 0, 4);
+        ctx.fillText(shiftSoon ? `SHIFT ${solar.remaining.toFixed(1)}s` : "ECLIPSE WELL", 0, 4);
 
         // Safe standing areas near pyrometer stations
         for (const p of safePads) {
