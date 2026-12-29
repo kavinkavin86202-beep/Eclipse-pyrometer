@@ -459,19 +459,21 @@
         document.getElementById("pill-2"),
       ];
 
-      // Logical world coordinates: three separated kiln zones (North, Center, South)
-      const WORLD_W = 940;
-      const WORLD_H = 560;
+      // Logical world coordinates: circular balcony with central void & 3 kiln zones
+      const WORLD_W = 860;
+      const WORLD_H = 580;
+      const BALCONY_R = 258;
+      const INNER_VOID_R = 88;
 
       const kilns = [
         {
           id: 0,
           name: "Kiln #1 (North)",
           short: "KILN #1",
-          x: 270,
-          y: -170,
-          r: 44,
-          interactR: 112,
+          x: 0,
+          y: -188,
+          r: 40,
+          interactR: 105,
           dialAngle: 45,
           targetAngle: 210,
           aligned: false,
@@ -484,12 +486,12 @@
         },
         {
           id: 1,
-          name: "Kiln #2 (Center)",
+          name: "Kiln #2 (East)",
           short: "KILN #2",
-          x: 270,
-          y: 0,
-          r: 44,
-          interactR: 112,
+          x: 164,
+          y: 95,
+          r: 40,
+          interactR: 105,
           dialAngle: 170,
           targetAngle: 35,
           aligned: false,
@@ -502,12 +504,12 @@
         },
         {
           id: 2,
-          name: "Kiln #3 (South)",
+          name: "Kiln #3 (West)",
           short: "KILN #3",
-          x: 270,
-          y: 170,
-          r: 44,
-          interactR: 112,
+          x: -164,
+          y: 95,
+          r: 40,
+          interactR: 105,
           dialAngle: 310,
           targetAngle: 125,
           aligned: false,
@@ -520,35 +522,30 @@
         },
       ];
 
-      // Two horizontal lane dividers separating North, Center, and South zones
-      const dividers = [
-        { x: -160, y: -90, w: WORLD_W / 2 + 140, h: 18 },
-        { x: -160, y: 74,  w: WORLD_W / 2 + 140, h: 18 },
-      ];
+      // No straight lane dividers on the circular balcony (central void replaces them)
+      const dividers = [];
 
-      // Marked crumbling tiles (collapse after 2.0 seconds)
+      // Marked crumbling tiles along the narrow circular balcony passages (2.0s collapse)
       const CRUMBLE_TIME = 2.0;
       const RESPAWN_TIME = 2.6;
       const crumblingTiles = [
-        // North lane crossing
-        { x: -200, y: -210, w: 64, h: 64, state: "solid", timer: 0 },
-        { x: -110, y: -195, w: 64, h: 64, state: "solid", timer: 0 },
-        { x: -20,  y: -175, w: 64, h: 64, state: "solid", timer: 0 },
-        // Center lane crossing
-        { x: -195, y: -32,  w: 64, h: 64, state: "solid", timer: 0 },
-        { x: -95,  y: -32,  w: 64, h: 64, state: "solid", timer: 0 },
-        { x: 5,    y: -32,  w: 64, h: 64, state: "solid", timer: 0 },
-        // South lane crossing
-        { x: -200, y: 145,  w: 64, h: 64, state: "solid", timer: 0 },
-        { x: -110, y: 130,  w: 64, h: 64, state: "solid", timer: 0 },
-        { x: -20,  y: 115,  w: 64, h: 64, state: "solid", timer: 0 },
+        // NW passage
+        { x: -158, y: -135, w: 58, h: 58, state: "solid", timer: 0 },
+        { x: -195, y: -62,  w: 58, h: 58, state: "solid", timer: 0 },
+        // NE passage
+        { x: 100,  y: -135, w: 58, h: 58, state: "solid", timer: 0 },
+        { x: 137,  y: -62,  w: 58, h: 58, state: "solid", timer: 0 },
+        // South passage
+        { x: -85,  y: 148,  w: 58, h: 58, state: "solid", timer: 0 },
+        { x: 27,   y: 148,  w: 58, h: 58, state: "solid", timer: 0 },
+        { x: -29,  y: 175,  w: 58, h: 58, state: "solid", timer: 0 },
       ];
 
-      // Safe standing areas right beside each pyrometer station
+      // Safe standing pads tucked next to each kiln alcove on the circular balcony
       const safePads = [
-        { x: 145, y: -205, w: 68, h: 70, label: "SAFE" },
-        { x: 145, y: -35,  w: 68, h: 70, label: "SAFE" },
-        { x: 145, y: 135,  w: 68, h: 70, label: "SAFE" },
+        { x: -28,  y: -136, w: 56, h: 42, label: "SAFE" },
+        { x: 88,   y: 46,   w: 56, h: 42, label: "SAFE" },
+        { x: -144, y: 46,   w: 56, h: 42, label: "SAFE" },
       ];
 
       // More frequent moving shadow bands sweeping across all three lanes
@@ -613,31 +610,40 @@
         kilns[0].holdProgress = 0;
         kilns[0].done = false;
 
-        kilns[1].dialAngle = 310;
-        kilns[1].targetAngle = 125;
+        kilns[1].dialAngle = 170;
+        kilns[1].targetAngle = 35;
         kilns[1].aligned = false;
         kilns[1].dialHold = 0;
-        kilns[1].temp = 64;
+        kilns[1].temp = 58;
         kilns[1].holdProgress = 0;
         kilns[1].done = false;
+
+        kilns[2].dialAngle = 310;
+        kilns[2].targetAngle = 125;
+        kilns[2].aligned = false;
+        kilns[2].dialHold = 0;
+        kilns[2].temp = 64;
+        kilns[2].holdProgress = 0;
+        kilns[2].done = false;
 
         crumblingTiles.forEach((t) => {
           t.state = "solid";
           t.timer = 0;
         });
 
-        shadows[0].x = -WORLD_W / 2 - 140;
-        shadows[1].x = WORLD_W / 2 + 120;
+        shadows[0].x = -WORLD_W / 2 - 120;
+        shadows[1].x = 40;
+        shadows[2].x = WORLD_W / 2 + 120;
         solarClock = 0;
         activeKilnId = null;
         hasMoved = false;
         allDone = false;
         safeMessageTimer = 0;
 
-        player.x = -320;
-        player.y = 0;
-        player.lastSafeX = -320;
-        player.lastSafeY = 0;
+        player.x = -195;
+        player.y = 14;
+        player.lastSafeX = -195;
+        player.lastSafeY = 14;
         player.target = null;
 
         consoleEl.classList.remove("visible");
@@ -663,21 +669,11 @@
       }
 
       function updateHud() {
-        const k1 = kilns[0];
-        const k2 = kilns[1];
-
-        pills.forEach((p) => p.classList.remove("active", "done"));
-        if (hasMoved) pills[0].classList.add("done");
-        else pills[0].classList.add("active");
-
-        if (activeKilnId !== null || k1.done || k2.done) pills[1].classList.add("done");
-        else if (hasMoved) pills[1].classList.add("active");
-
-        if (k1.done) pills[2].classList.add("done");
-        else if (activeKilnId === 0) pills[2].classList.add("active");
-
-        if (k2.done) pills[3].classList.add("done");
-        else if (activeKilnId === 1) pills[3].classList.add("active");
+        pills.forEach((p, i) => {
+          p.classList.remove("active", "done");
+          if (kilns[i].done) p.classList.add("done");
+          else if (activeKilnId === i) p.classList.add("active");
+        });
 
         const ak = activeKiln();
         const solar = getSolarPhase();
@@ -888,23 +884,25 @@
       document.getElementById("btn-close").addEventListener("click", closeStation);
       document.getElementById("btn-restart").addEventListener("click", reset);
 
-      // Divider collision helper (leaves a wide central passage on the west side)
+      // Divider collision helper for both horizontal lane walls
       function resolveDividerCollision() {
-        const divLeft = -160;
-        const divRight = WORLD_W / 2 - 20;
-        const divTop = DIVIDER_Y - DIVIDER_H / 2;
-        const divBottom = DIVIDER_Y + DIVIDER_H / 2;
+        for (const dWall of dividers) {
+          const divLeft = dWall.x;
+          const divRight = dWall.x + dWall.w;
+          const divTop = dWall.y;
+          const divBottom = dWall.y + dWall.h;
 
-        const closestX = Math.max(divLeft, Math.min(divRight, player.x));
-        const closestY = Math.max(divTop, Math.min(divBottom, player.y));
-        const dx = player.x - closestX;
-        const dy = player.y - closestY;
-        const d = Math.hypot(dx, dy);
-        if (d < player.r) {
-          if (Math.abs(dy) >= Math.abs(dx)) {
-            player.y = closestY + (dy >= 0 ? player.r : -player.r);
-          } else {
-            player.x = closestX + (dx >= 0 ? player.r : -player.r);
+          const closestX = Math.max(divLeft, Math.min(divRight, player.x));
+          const closestY = Math.max(divTop, Math.min(divBottom, player.y));
+          const dx = player.x - closestX;
+          const dy = player.y - closestY;
+          const d = Math.hypot(dx, dy);
+          if (d < player.r) {
+            if (Math.abs(dy) >= Math.abs(dx)) {
+              player.y = closestY + (dy >= 0 ? player.r : -player.r);
+            } else {
+              player.x = closestX + (dx >= 0 ? player.r : -player.r);
+            }
           }
         }
       }
@@ -972,11 +970,17 @@
             }
           }
 
-          // Floor bounds
-          const halfW = WORLD_W / 2 - 36;
-          const halfH = WORLD_H / 2 - 36;
-          player.x = Math.max(-halfW, Math.min(halfW, player.x));
-          player.y = Math.max(-halfH, Math.min(halfH, player.y));
+          // Keep player on the circular balcony ring (between inner void and outer railing)
+          const rFromCenter = Math.hypot(player.x, player.y);
+          const minR = INNER_VOID_R + player.r + 2;
+          const maxR = BALCONY_R - player.r - 4;
+          if (rFromCenter < minR && rFromCenter > 0.001) {
+            player.x = (player.x / rFromCenter) * minR;
+            player.y = (player.y / rFromCenter) * minR;
+          } else if (rFromCenter > maxR) {
+            player.x = (player.x / rFromCenter) * maxR;
+            player.y = (player.y / rFromCenter) * maxR;
+          }
 
           resolveDividerCollision();
 
@@ -1090,45 +1094,39 @@
         const fw = WORLD_W;
         const fh = WORLD_H;
 
-        // Main stable floor
+        // Main circular balcony floor
         ctx.fillStyle = "#191d28";
-        ctx.strokeStyle = "rgba(230, 184, 92, 0.28)";
+        ctx.strokeStyle = "rgba(230, 184, 92, 0.42)";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, BALCONY_R, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Subtle radial stone spokes on the balcony
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.05)";
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i < 12; i++) {
+          const a = (i * 30 * Math.PI) / 180;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * INNER_VOID_R, Math.sin(a) * INNER_VOID_R);
+          ctx.lineTo(Math.cos(a) * BALCONY_R, Math.sin(a) * BALCONY_R);
+          ctx.stroke();
+        }
+
+        // Inner abyss / eclipse well (creates the narrow circular passages)
+        ctx.fillStyle = "#080a10";
+        ctx.strokeStyle = "rgba(108, 114, 203, 0.48)";
         ctx.lineWidth = 3;
-        roundRect(ctx, -fw / 2, -fh / 2, fw, fh, 18);
+        ctx.beginPath();
+        ctx.arc(0, 0, INNER_VOID_R, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        // Subtle stone grid
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.045)";
-        ctx.lineWidth = 1;
-        for (let x = -fw / 2 + 60; x < fw / 2; x += 60) {
-          ctx.beginPath();
-          ctx.moveTo(x, -fh / 2);
-          ctx.lineTo(x, fh / 2);
-          ctx.stroke();
-        }
-        for (let y = -fh / 2 + 60; y < fh / 2; y += 60) {
-          ctx.beginPath();
-          ctx.moveTo(-fw / 2, y);
-          ctx.lineTo(fw / 2, y);
-          ctx.stroke();
-        }
-
-        // Lane labels
-        ctx.fillStyle = "rgba(230, 184, 92, 0.42)";
-        ctx.font = "700 12px system-ui, sans-serif";
-        ctx.textAlign = "left";
-        ctx.fillText("NORTH LANE", -140, -fh / 2 + 26);
-        ctx.fillText("SOUTH LANE", -140, fh / 2 - 16);
-        ctx.fillText("ENTRY", -fw / 2 + 22, -fh / 2 + 26);
-
-        // Central lane divider wall
-        ctx.fillStyle = "#0f121a";
-        ctx.strokeStyle = "rgba(230, 184, 92, 0.32)";
-        ctx.lineWidth = 2;
-        roundRect(ctx, -160, DIVIDER_Y - DIVIDER_H / 2, fw / 2 + 140, DIVIDER_H, 8);
-        ctx.fill();
-        ctx.stroke();
+        ctx.fillStyle = "rgba(183, 188, 255, 0.35)";
+        ctx.font = "700 11px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("ECLIPSE WELL", 0, 4);
 
         // Safe standing areas near pyrometer stations
         for (const p of safePads) {
@@ -1289,9 +1287,10 @@
         ctx.textAlign = "center";
         ctx.fillText("YOU", player.x, player.y + 4);
 
-        // Gentle moving shadow overlays clipped to floor
+        // Gentle moving shadow overlays clipped to the circular balcony
         ctx.save();
-        roundRect(ctx, -fw / 2, -fh / 2, fw, fh, 18);
+        ctx.beginPath();
+        ctx.arc(0, 0, BALCONY_R, 0, Math.PI * 2);
         ctx.clip();
         for (const s of shadows) {
           const sGrad = ctx.createLinearGradient(
