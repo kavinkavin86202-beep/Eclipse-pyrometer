@@ -393,7 +393,11 @@
         </div>
         <div class="meter-bar">
           <div class="safe-band" id="safe-band"></div>
+          <div id="limit-marker" style="position:absolute; top:0; bottom:0; width:3px; background:#ff4d6d; box-shadow:0 0 8px #ff4d6d;" title="Fragile Core Limit"></div>
           <div class="meter-needle" id="temp-needle"></div>
+        </div>
+        <div id="limit-warn" style="display:none; font-size:0.75rem; font-weight:700; color:#ff6b81; text-align:center; letter-spacing:0.04em;">
+          ⚠ CORE NEAR LIMIT — VENT NOW!
         </div>
         <div class="btn-row">
           <button id="btn-vent">Vent (−) <kbd>S</kbd></button>
@@ -448,6 +452,8 @@
       const targetValEl = document.getElementById("target-val");
       const tempValEl = document.getElementById("temp-val");
       const safeBandEl = document.getElementById("safe-band");
+      const limitMarkerEl = document.getElementById("limit-marker");
+      const limitWarnEl = document.getElementById("limit-warn");
       const tempNeedleEl = document.getElementById("temp-needle");
       const holdValEl = document.getElementById("hold-val");
       const holdFillEl = document.getElementById("hold-fill");
@@ -480,7 +486,8 @@
           dialHold: 0,
           temp: 40,
           safeMin: 45,
-          safeMax: 72,
+          safeMax: 70,
+          limitTemp: 82,
           holdProgress: 0,
           done: false,
         },
@@ -498,7 +505,8 @@
           dialHold: 0,
           temp: 58,
           safeMin: 40,
-          safeMax: 66,
+          safeMax: 64,
+          limitTemp: 74,
           holdProgress: 0,
           done: false,
         },
@@ -516,7 +524,8 @@
           dialHold: 0,
           temp: 64,
           safeMin: 42,
-          safeMax: 68,
+          safeMax: 66,
+          limitTemp: 78,
           holdProgress: 0,
           done: false,
         },
@@ -702,6 +711,10 @@
           consolePhaseEl.style.color = solar.isUmbra ? "#b7bcff" : "#f5c469";
           safeBandEl.style.left = ak.safeMin + "%";
           safeBandEl.style.width = (ak.safeMax - ak.safeMin) + "%";
+          limitMarkerEl.style.left = ak.limitTemp + "%";
+          const nearLimit = !ak.done && ak.temp >= ak.limitTemp - 10;
+          limitWarnEl.style.display = nearLimit ? "block" : "none";
+          limitWarnEl.textContent = `⚠ CORE NEAR LIMIT (${Math.round(ak.limitTemp)}%) — VENT NOW!`;
 
           if (!ak.aligned) {
             hudTitle.textContent = ak.name + " — Dial Alignment";
@@ -1043,6 +1056,13 @@
 
             ak.temp = Math.max(10, Math.min(95, ak.temp + (drift + control) * dt));
 
+            // Fragile core limit protection & clear feedback
+            if (ak.temp >= ak.limitTemp) {
+              ak.temp = ak.limitTemp - 12;
+              ak.holdProgress = Math.max(0, ak.holdProgress - 18);
+              safeMessageTimer = 1.6;
+            }
+
             if (ak.temp >= ak.safeMin && ak.temp <= ak.safeMax) {
               ak.holdProgress = Math.min(100, ak.holdProgress + 25 * solar.gainScale * dt);
               if (ak.holdProgress >= 100) {
@@ -1222,20 +1242,30 @@
           ctx.arc(k.x, k.y, k.r * 2.2, 0, Math.PI * 2);
           ctx.fill();
 
+          const nearLimit = !k.done && k.temp >= k.limitTemp - 10;
           ctx.fillStyle = "#26232a";
-          ctx.strokeStyle = k.done || activeKilnId === k.id ? "#4fd1a5" : "#e6b85c";
-          ctx.lineWidth = activeKilnId === k.id ? 4 : 3;
+          ctx.strokeStyle = nearLimit
+            ? (Math.sin(elapsed * 16) > 0 ? "#ff4d6d" : "#ff8c42")
+            : (k.done || activeKilnId === k.id ? "#4fd1a5" : "#e6b85c");
+          ctx.lineWidth = nearLimit || activeKilnId === k.id ? 4 : 3;
           ctx.beginPath();
           ctx.arc(k.x, k.y, k.r, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
 
-          ctx.fillStyle = k.done || (k.temp >= k.safeMin && k.temp <= k.safeMax)
-            ? "#4fd1a5"
-            : "#ff8c42";
+          ctx.fillStyle = nearLimit
+            ? "#ff4d6d"
+            : (k.done || (k.temp >= k.safeMin && k.temp <= k.safeMax) ? "#4fd1a5" : "#ff8c42");
           ctx.beginPath();
           ctx.arc(k.x, k.y, 20 + Math.sin(elapsed * 4 + k.id) * 1.5, 0, Math.PI * 2);
           ctx.fill();
+
+          if (nearLimit) {
+            ctx.fillStyle = "#ff6b81";
+            ctx.font = "700 11px system-ui, sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText("⚠ LIMIT " + k.limitTemp + "%", k.x, k.y - k.r - 22);
+          }
 
           ctx.fillStyle = "#ece6d8";
           ctx.font = "700 12px system-ui, sans-serif";
