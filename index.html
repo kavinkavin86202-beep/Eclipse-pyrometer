@@ -381,6 +381,9 @@
           <span>Dial: <strong id="dial-val">0°</strong></span>
           <span>Target: <strong id="target-val">0°</strong></span>
         </div>
+        <div id="adj-feedback" style="width:100%; text-align:center; font-size:0.76rem; font-weight:700; padding:4px 8px; border-radius:6px; background:rgba(255,255,255,0.06); color:#9da3b4;">
+          Rotate dial into the target arc
+        </div>
         <div class="btn-row" style="width:100%;">
           <button id="btn-dial-left" title="Rotate Left">⟲ Q / Left</button>
           <button id="btn-dial-right" title="Rotate Right">E / Right ⟳</button>
@@ -451,6 +454,7 @@
       const regSection = document.getElementById("reg-section");
       const dialValEl = document.getElementById("dial-val");
       const targetValEl = document.getElementById("target-val");
+      const adjFeedbackEl = document.getElementById("adj-feedback");
       const tempValEl = document.getElementById("temp-val");
       const safeBandEl = document.getElementById("safe-band");
       const limitMarkerEl = document.getElementById("limit-marker");
@@ -604,8 +608,8 @@
         { x: WORLD_W / 2 + 120,  width: 135, speed: -124 },
       ];
 
-      // Shorter Umbra windows (4.0s) with Penumbra (5.5s) and clear pre-shift warning
-      const UMBRA_DURATION = 4.0;
+      // Shorter Umbra windows (3.5s) with Penumbra (5.5s) and clear pre-shift warning
+      const UMBRA_DURATION = 3.5;
       const PENUMBRA_DURATION = 5.5;
       const SOLAR_CYCLE_TOTAL = UMBRA_DURATION + PENUMBRA_DURATION;
       const SHIFT_WARN_WINDOW = 1.8;
@@ -633,7 +637,7 @@
         };
       }
 
-      const DIAL_TOLERANCE = 18;
+      const DIAL_TOLERANCE = 9;
       let activeKilnId = null;
       let hasMoved = false;
       let allDone = false;
@@ -1200,6 +1204,35 @@
           tempNeedleEl.style.left = ak.temp + "%";
           holdValEl.textContent = Math.round(ak.holdProgress) + "%";
           holdFillEl.style.width = ak.holdProgress + "%";
+
+          // Clear success / error feedback for dial alignment & thermal adjustments
+          if (!ak.aligned) {
+            const dErr = angleDiff(ak.dialAngle, ak.targetAngle);
+            if (dErr <= DIAL_TOLERANCE) {
+              adjFeedbackEl.textContent = "✓ Dial Aligned — Holding Lock!";
+              adjFeedbackEl.style.background = "rgba(79, 209, 165, 0.18)";
+              adjFeedbackEl.style.color = "#4fd1a5";
+            } else {
+              adjFeedbackEl.textContent = `✗ Off Target (${Math.round(dErr)}°) — Keep Adjusting`;
+              adjFeedbackEl.style.background = "rgba(255, 107, 129, 0.16)";
+              adjFeedbackEl.style.color = "#ff8fa3";
+            }
+          } else {
+            const inSafe = ak.temp >= ak.safeMin && ak.temp <= ak.safeMax;
+            if (inSafe) {
+              adjFeedbackEl.textContent = "✓ Safe Band — Good Adjustment!";
+              adjFeedbackEl.style.background = "rgba(79, 209, 165, 0.18)";
+              adjFeedbackEl.style.color = "#4fd1a5";
+            } else if (ak.temp > ak.safeMax) {
+              adjFeedbackEl.textContent = "✗ Too Hot — Vent (−) Now!";
+              adjFeedbackEl.style.background = "rgba(255, 107, 129, 0.18)";
+              adjFeedbackEl.style.color = "#ff8fa3";
+            } else {
+              adjFeedbackEl.textContent = "✗ Too Cool — Stoke (+) Now!";
+              adjFeedbackEl.style.background = "rgba(245, 158, 11, 0.18)";
+              adjFeedbackEl.style.color = "#f5c469";
+            }
+          }
         }
 
         updateHud();
