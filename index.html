@@ -1250,6 +1250,33 @@
           ctx.stroke();
         }
 
+        // Separate balcony section dividers (NE, SE, SW, NW gaps bridged by unstable tiles)
+        ctx.strokeStyle = "#080a10";
+        ctx.lineWidth = 10;
+        const gapAngles = [45, 135, 225, 315];
+        for (const deg of gapAngles) {
+          const rad = (deg * Math.PI) / 180;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(rad) * (INNER_VOID_R + 2), Math.sin(rad) * (INNER_VOID_R + 2));
+          ctx.lineTo(Math.cos(rad) * (BALCONY_R - 2), Math.sin(rad) * (BALCONY_R - 2));
+          ctx.stroke();
+        }
+
+        // Reachable route indicator from both stations to EXIT once all 4 kilns are stabilized
+        if (kilns.every((k) => k.done)) {
+          ctx.save();
+          ctx.setLineDash([6, 8]);
+          ctx.strokeStyle = "rgba(79, 209, 165, 0.72)";
+          ctx.lineWidth = 3;
+          for (const st of stations) {
+            ctx.beginPath();
+            ctx.moveTo(st.x, st.y);
+            ctx.lineTo(EXIT.x, EXIT.y);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
         // Inner abyss / eclipse well (pulses brightly before a shadow phase shift)
         const shiftSoon = solar.remaining <= SHIFT_WARN_WINDOW;
         ctx.fillStyle = "#080a10";
