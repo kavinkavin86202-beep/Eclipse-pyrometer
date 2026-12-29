@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Eclipse Pyrometer — Tutorial</title>
+  <style>
+    :root {
+      --bg: #0c0e14;
+      --panel: rgba(16, 19, 28, 0.9);
+      --panel-border: rgba(214, 173, 96, 0.35);
+      --text: #ece6d8;
+      --muted: #9da3b4;
+      --gold: #e6b85c;
+      --ember: #ff8c42;
+      --umbra: #6c72cb;
+      --safe: #4fd1a5;
+      --warn: #f59e0b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+
+    #topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 18px;
+      background: rgba(10, 12, 18, 0.95);
+      border-bottom: 1px solid var(--panel-border);
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-size: 0.95rem;
+      color: var(--gold);
+    }
+
+    .brand-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 38% 38%, #10131c 56%, var(--gold) 62%, rgba(230,184,92,0.1) 100%);
+      border: 1px solid var(--gold);
+    }
+
+    .steps {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .step-pill {
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.12);
+      color: var(--muted);
+      background: rgba(255,255,255,0.03);
+      transition: all 0.25s ease;
+    }
+
+    .step-pill.active {
+      color: #0c0e14;
+      background: var(--gold);
+      border-color: var(--gold);
+      font-weight: 700;
+    }
+
+    .step-pill.done {
+      color: var(--safe);
+      border-color: rgba(79, 209, 165, 0.5);
+      background: rgba(79, 209, 165, 0.12);
+    }
+
+    #stage {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    #hud-banner {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 10px 20px;
+      text-align: center;
+      max-width: 600px;
+      width: calc(100% - 32px);
+      backdrop-filter: blur(8px);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+      pointer-events: none;
+    }
+
+    #hud-title {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--gold);
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    #hud-desc {
+      font-size: 0.92rem;
+      color: var(--text);
+      line-height: 1.4;
+    }
+
+    #hud-keys {
+      margin-top: 6px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.08);
+      color: var(--text);
+      font-family: ui-monospace, monospace;
+      font-size: 0.74rem;
+      margin: 0 1px;
+    }
+
+    /* Pyrometer Control Overlay (shown during steps 3 & 4) */
+    #console {
+      position: absolute;
+      right: 20px;
+      bottom: 20px;
+      width: 300px;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 16px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 14px 40px rgba(0,0,0,0.55);
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    #console.visible {
+      display: flex;
+    }
+
+    .console-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--gold);
+      font-weight: 700;
+    }
+
+    .phase-badge {
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(108, 114, 203, 0.2);
+      border: 1px solid rgba(108, 114, 203, 0.6);
+      color: #b7bcff;
+    }
+
+    .dial-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #dial-canvas {
+      width: 190px;
+      height: 190px;
+      cursor: grab;
+    }
+
+    #dial-canvas:active {
+      cursor: grabbing;
+    }
+
+    .meter-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .meter-bar {
+      position: relative;
+      height: 14px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+
+    .safe-band {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: rgba(79, 209, 165, 0.28);
+      border-left: 1px solid var(--safe);
+      border-right: 1px solid var(--safe);
+    }
+
+    .meter-needle {
+      position: absolute;
+      top: -2px;
+      bottom: -2px;
+      width: 4px;
+      border-radius: 2px;
+      background: var(--ember);
+      box-shadow: 0 0 8px var(--ember);
+      transform: translateX(-50%);
+    }
+
+    .meter-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--umbra), var(--safe));
+      transition: width 0.08s linear;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      flex: 1;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    button:hover {
+      background: rgba(230, 184, 92, 0.18);
+      border-color: var(--gold);
+    }
+
+    button.primary {
+      background: var(--gold);
+      color: #0c0e14;
+      border-color: var(--gold);
+    }
+
+    button.primary:hover {
+      background: #f0c975;
+    }
+
+    #complete-modal {
+      position: absolute;
+      inset: 0;
+      background: rgba(8, 10, 16, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      backdrop-filter: blur(4px);
+    }
+
+    #complete-modal.visible {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #141824;
+      border: 1px solid var(--gold);
+      border-radius: 16px;
+      padding: 28px 32px;
+      max-width: 420px;
+      width: calc(100% - 32px);
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.65);
+    }
+
+    .modal-card h2 {
+      color: var(--safe);
+      margin-bottom: 10px;
+      font-size: 1.4rem;
+    }
+
+    .modal-card p {
+      color: var(--text);
+      font-size: 0.92rem;
+      line-height: 1.5;
+      margin-bottom: 18px;
+    }
+
+    .checklist {
+      text-align: left;
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .checklist span { color: var(--safe); font-weight: 700; margin-right: 6px; }
+  </style>
+</head>
+<body>
+  <div id="topbar">
+    <div class="brand">
+      <div class="brand-icon"></div>
+      Eclipse Pyrometer
+    </div>
+    <div class="steps">
+      <div class="step-pill active" id="pill-0">1. Movement</div>
+      <div class="step-pill" id="pill-1">2. Station</div>
+      <div class="step-pill" id="pill-2">3. Dial Alignment</div>
+      <div class="step-pill" id="pill-3">4. Regulation</div>
+    </div>
+  </div>
+
+  <div id="stage">
+    <canvas id="world"></canvas>
+
+    <div id="hud-banner">
+      <div id="hud-title">Step 1 — Movement</div>
+      <div id="hud-desc">Walk across the stable stone floor toward the Kiln Bay.</div>
+      <div id="hud-keys">Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or Arrow keys, or click the floor.</div>
+    </div>
+
+    <div id="console">
+      <div class="console-header">
+        <span>Kiln #1 Pyrometer</span>
+        <span class="phase-badge">Safe Umbra</span>
+      </div>
+
+      <div class="dial-wrap">
+        <canvas id="dial-canvas" width="220" height="220"></canvas>
+        <div class="meter-row" style="width:100%;">
+          <span>Dial: <strong id="dial-val">0°</strong></span>
+          <span>Target: <strong id="target-val">0°</strong></span>
+        </div>
+        <div class="btn-row" style="width:100%;">
+          <button id="btn-dial-left" title="Rotate Left">⟲ Q / Left</button>
+          <button id="btn-dial-right" title="Rotate Right">E / Right ⟳</button>
+        </div>
+      </div>
+
+      <div id="reg-section" style="display:none; flex-direction:column; gap:8px;">
+        <div class="meter-row">
+          <span>Kiln Thermal Level</span>
+          <strong id="temp-val">50%</strong>
+        </div>
+        <div class="meter-bar">
+          <div class="safe-band" id="safe-band"></div>
+          <div class="meter-needle" id="temp-needle"></div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-vent">Vent (−) <kbd>S</kbd></button>
+          <button id="btn-stoke">Stoke (+) <kbd>W</kbd></button>
+        </div>
+        <div class="meter-row" style="margin-top:4px;">
+          <span>Stability Hold</span>
+          <strong id="hold-val">0%</strong>
+        </div>
+        <div class="meter-bar">
+          <div class="meter-fill" id="hold-fill" style="width:0%;"></div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button id="btn-close">Step Back (<kbd>Esc</kbd>)</button>
+      </div>
+    </div>
+
+    <div id="complete-modal">
+      <div class="modal-card">
+        <h2>Umbra Regulation Complete</h2>
+        <p>You stabilized the kiln throughout the safe umbra phase using all four core controls.</p>
+        <div class="checklist">
+          <div><span>✓</span> Movement across the stable floor</div>
+          <div><span>✓</span> Kiln station selection</div>
+          <div><span>✓</span> Pyrometer dial alignment</div>
+          <div><span>✓</span> Safe umbra thermal regulation</div>
+        </div>
+        <button class="primary" id="btn-restart" style="width:100%; padding:10px;">Practice Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const worldCanvas = document.getElementById("world");
+      const ctx = worldCanvas.getContext("2d");
+      const dialCanvas = document.getElementById("dial-canvas");
+      const dctx = dialCanvas.getContext("2d");
+
+      const hudTitle = document.getElementById("hud-title");
+      const hudDesc = document.getElementById("hud-desc");
+      const hudKeys = document.getElementById("hud-keys");
+      const consoleEl = document.getElementById("console");
+      const regSection = document.getElementById("reg-section");
+      const dialValEl = document.getElementById("dial-val");
+      const targetValEl = document.getElementById("target-val");
+      const tempValEl = document.getElementById("temp-val");
+      const safeBandEl = document.getElementById("safe-band");
+      const tempNeedleEl = document.getElementById("temp-needle");
+      const holdValEl = document.getElementById("hold-val");
+      const holdFillEl = document.getElementById("hold-fill");
+      const completeModal = document.getElementById("complete-modal");
+
+      const pills = [
+        document.getElementById("pill-0"),
+        document.getElementById("pill-1"),
+        document.getElementById("pill-2"),
+        document.getElementById("pill-3"),
+      ];
+
+      // Logical world coordinates (stable flat floor centered at 0,0)
+      const WORLD_W = 860;
+      const WORLD_H = 520;
+      const KILN = { x: 0, y: -20, r: 58, interactR: 135 };
+
+      let step = 0; // 0: move, 1: select, 2: align dial, 3: regulate, 4: done
+      let stationSelected = false;
+
+      const player = {
+        x: -280,
+        y: 120,
+        vx: 0,
+        vy: 0,
+        r: 18,
+        speed: 230,
+        target: null,
+        movedDist: 0,
+      };
+
+      // Dial state (degrees 0..360)
+      let dialAngle = 40;
+      let targetAngle = 215;
+      const DIAL_TOLERANCE = 18;
+      let dialHold = 0;
+
+      // Regulation state (safe umbra phase)
+      let temp = 42; // 0..100
+      const SAFE_MIN = 45;
+      const SAFE_MAX = 72;
+      let holdProgress = 0; // 0..100
+      let elapsed = 0;
+
+      const keys = new Set();
+      let draggingDial = false;
+
+      function reset() {
+        step = 0;
+        stationSelected = false;
+        player.x = -280;
+        player.y = 120;
+        player.vx = 0;
+        player.vy = 0;
+        player.target = null;
+        player.movedDist = 0;
+
+        dialAngle = 40;
+        targetAngle = 215;
+        dialHold = 0;
+
+        temp = 38;
+        holdProgress = 0;
+        elapsed = 0;
+
+        consoleEl.classList.remove("visible");
+        regSection.style.display = "none";
+        completeModal.classList.remove("visible");
+        updateHud();
+      }
+
+      function setStep(next) {
+        step = next;
+        updateHud();
+      }
+
+      function updateHud() {
+        pills.forEach((p, i) => {
+          p.classList.remove("active", "done");
+          if (i < step) p.classList.add("done");
+          else if (i === step) p.classList.add("active");
+        });
+
+        if (step === 0) {
+          hudTitle.textContent = "Step 1 — Movement";
+          hudDesc.textContent = "Walk across the stable stone floor toward the Kiln Bay glow.";
+          hudKeys.innerHTML = 'Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or Arrow keys, or click the floor.';
+        } else if (step === 1) {
+          hudTitle.textContent = "Step 2 — Station Selection";
+          hudDesc.textContent = "You are at the Kiln Bay. Select the Kiln to open its pyrometer console.";
+          hudKeys.innerHTML = 'Press <kbd>E</kbd>, <kbd>Enter</kbd>, <kbd>Space</kbd>, or click the Kiln.';
+        } else if (step === 2) {
+          hudTitle.textContent = "Step 3 — Dial Alignment";
+          hudDesc.textContent = "Rotate the brass pyrometer dial until the pointer sits inside the golden target arc.";
+          hudKeys.innerHTML = 'Hold <kbd>Q</kbd>/<kbd>E</kbd>, <kbd>←</kbd>/<kbd>→</kbd>, drag the dial, or use the buttons.';
+        } else if (step === 3) {
+          hudTitle.textContent = "Step 4 — Safe Umbra Regulation";
+          hudDesc.textContent = "The eclipse umbra is calm. Keep the kiln temperature inside the green safe band until stability reaches 100%.";
+          hudKeys.innerHTML = 'Hold <kbd>W</kbd>/<kbd>↑</kbd> to Stoke (+) or <kbd>S</kbd>/<kbd>↓</kbd> to Vent (−).';
+        } else {
+          hudTitle.textContent = "Tutorial Complete";
+          hudDesc.textContent = "The kiln is steady under the safe umbra phase.";
+          hudKeys.innerHTML = "";
+        }
+
+        safeBandEl.style.left = SAFE_MIN + "%";
+        safeBandEl.style.width = (SAFE_MAX - SAFE_MIN) + "%";
+      }
+
+      function resize() {
+        const rect = worldCanvas.parentElement.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        worldCanvas.width = rect.width * dpr;
+        worldCanvas.height = rect.height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function worldTransform() {
+        const rect = worldCanvas.parentElement.getBoundingClientRect();
+        const scale = Math.min(rect.width / WORLD_W, rect.height / WORLD_H) * 0.96;
+        return {
+          cx: rect.width / 2,
+          cy: rect.height / 2 + 18,
+          scale,
+          w: rect.width,
+          h: rect.height,
+        };
+      }
+
+      function screenToWorld(sx, sy) {
+        const { cx, cy, scale } = worldTransform();
+        return {
+          x: (sx - cx) / scale,
+          y: (sy - cy) / scale,
+        };
+      }
+
+      function dist(ax, ay, bx, by) {
+        return Math.hypot(ax - bx, ay - by);
+      }
+
+      function normalizeAngle(a) {
+        return ((a % 360) + 360) % 360;
+      }
+
+      function angleDiff(a, b) {
+        let d = Math.abs(normalizeAngle(a) - normalizeAngle(b));
+        return d > 180 ? 360 - d : d;
+      }
+
+      function openStation() {
+        stationSelected = true;
+        consoleEl.classList.add("visible");
+        if (step === 1) {
+          setStep(2);
+        }
+        if (step >= 3) {
+          regSection.style.display = "flex";
+        }
+      }
+
+      function closeStation() {
+        stationSelected = false;
+        consoleEl.classList.remove("visible");
+      }
+
+      // Input handlers
+      window.addEventListener("keydown", (e) => {
+        const k = e.key.toLowerCase();
+        if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) {
+          e.preventDefault();
+        }
+        keys.add(k);
+
+        if (k === "escape" && stationSelected) {
+          closeStation();
+        }
+
+        if (!stationSelected && (k === "e" || k === "enter" || k === " ")) {
+          if (dist(player.x, player.y, KILN.x, KILN.y) <= KILN.interactR) {
+            openStation();
+          }
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        keys.delete(e.key.toLowerCase());
+      });
+
+      worldCanvas.addEventListener("pointerdown", (e) => {
+        const rect = worldCanvas.getBoundingClientRect();
+        const pt = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+
+        // If clicking near kiln
+        if (dist(pt.x, pt.y, KILN.x, KILN.y) <= KILN.r + 22) {
+          if (dist(player.x, player.y, KILN.x, KILN.y) <= KILN.interactR) {
+            openStation();
+          } else {
+            player.target = { x: -105, y: 15 };
+          }
+          return;
+        }
+
+        if (!stationSelected) {
+          // Clamp to floor bounds
+          const halfW = WORLD_W / 2 - 44;
+          const halfH = WORLD_H / 2 - 44;
+          player.target = {
+            x: Math.max(-halfW, Math.min(halfW, pt.x)),
+            y: Math.max(-halfH, Math.min(halfH, pt.y)),
+          };
+        }
+      });
+
+      // Dial dragging
+      function updateDialFromPointer(e) {
+        const rect = dialCanvas.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const rad = Math.atan2(e.clientY - cy, e.clientX - cx);
+        dialAngle = normalizeAngle((rad * 180) / Math.PI + 90);
+      }
+
+      dialCanvas.addEventListener("pointerdown", (e) => {
+        draggingDial = true;
+        dialCanvas.setPointerCapture(e.pointerId);
+        updateDialFromPointer(e);
+      });
+      dialCanvas.addEventListener("pointermove", (e) => {
+        if (draggingDial) updateDialFromPointer(e);
+      });
+      dialCanvas.addEventListener("pointerup", () => (draggingDial = false));
+      dialCanvas.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        dialAngle = normalizeAngle(dialAngle + (e.deltaY > 0 ? 6 : -6));
+      }, { passive: false });
+
+      // Buttons (hold support)
+      let holdDialDir = 0;
+      let holdTempDir = 0;
+
+      const bindHold = (id, onDown, onUp) => {
+        const el = document.getElementById(id);
+        el.addEventListener("pointerdown", onDown);
+        el.addEventListener("pointerup", onUp);
+        el.addEventListener("pointerleave", onUp);
+      };
+
+      bindHold("btn-dial-left", () => (holdDialDir = -1), () => (holdDialDir = 0));
+      bindHold("btn-dial-right", () => (holdDialDir = 1), () => (holdDialDir = 0));
+      bindHold("btn-vent", () => (holdTempDir = -1), () => (holdTempDir = 0));
+      bindHold("btn-stoke", () => (holdTempDir = 1), () => (holdTempDir = 0));
+
+      document.getElementById("btn-close").addEventListener("click", closeStation);
+      document.getElementById("btn-restart").addEventListener("click", reset);
+
+      // Simulation update
+      let last = performance.now();
+      function tick(now) {
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        elapsed += dt;
+
+        // Player movement when console closed
+        if (!stationSelected && step < 4) {
+          let ix = 0, iy = 0;
+          if (keys.has("a") || keys.has("arrowleft")) ix -= 1;
+          if (keys.has("d") || keys.has("arrowright")) ix += 1;
+          if (keys.has("w") || keys.has("arrowup")) iy -= 1;
+          if (keys.has("s") || keys.has("arrowdown")) iy += 1;
+
+          if (ix !== 0 || iy !== 0) {
+            player.target = null;
+            const len = Math.hypot(ix, iy);
+            ix /= len; iy /= len;
+            player.x += ix * player.speed * dt;
+            player.y += iy * player.speed * dt;
+            player.movedDist += player.speed * dt;
+          } else if (player.target) {
+            const dx = player.target.x - player.x;
+            const dy = player.target.y - player.y;
+            const d = Math.hypot(dx, dy);
+            if (d < 5) {
+              player.target = null;
+            } else {
+              const move = Math.min(d, player.speed * dt);
+              player.x += (dx / d) * move;
+              player.y += (dy / d) * move;
+              player.movedDist += move;
+            }
+          }
+
+          // Keep on stable floor bounds
+          const halfW = WORLD_W / 2 - 36;
+          const halfH = WORLD_H / 2 - 36;
+          player.x = Math.max(-halfW, Math.min(halfW, player.x));
+          player.y = Math.max(-halfH, Math.min(halfH, player.y));
+
+          // Soft collision with kiln body
+          const dKiln = dist(player.x, player.y, KILN.x, KILN.y);
+          const minD = KILN.r + player.r + 4;
+          if (dKiln < minD && dKiln > 0.001) {
+            player.x = KILN.x + ((player.x - KILN.x) / dKiln) * minD;
+            player.y = KILN.y + ((player.y - KILN.y) / dKiln) * minD;
+          }
+
+          // Advance Step 0 -> Step 1 when near the kiln
+          if (step === 0 && dKiln <= KILN.interactR) {
+            setStep(1);
+          }
+        }
+
+        // Dial alignment controls
+        if (stationSelected) {
+          let rot = holdDialDir;
+          if (keys.has("q") || keys.has("arrowleft")) rot -= 1;
+          if (keys.has("e") || keys.has("arrowright")) rot += 1;
+          if (rot !== 0) {
+            dialAngle = normalizeAngle(dialAngle + rot * 115 * dt);
+          }
+
+          const err = angleDiff(dialAngle, targetAngle);
+          if (step === 2) {
+            if (err <= DIAL_TOLERANCE) {
+              dialHold += dt;
+              if (dialHold >= 0.9) {
+                regSection.style.display = "flex";
+                setStep(3);
+              }
+            } else {
+              dialHold = Math.max(0, dialHold - dt * 0.5);
+            }
+          }
+        }
+
+        // Safe Umbra Phase Regulation
+        if (step === 3) {
+          // Gentle, forgiving ambient drift
+          const drift = Math.sin(elapsed * 0.7) * 5.5 - 1.2;
+          let control = holdTempDir * 28;
+          if (keys.has("w") || keys.has("arrowup")) control += 28;
+          if (keys.has("s") || keys.has("arrowdown")) control -= 28;
+
+          temp = Math.max(10, Math.min(95, temp + (drift + control) * dt));
+
+          const inBand = temp >= SAFE_MIN && temp <= SAFE_MAX;
+          if (inBand) {
+            holdProgress = Math.min(100, holdProgress + 24 * dt);
+            if (holdProgress >= 100) {
+              setStep(4);
+              completeModal.classList.add("visible");
+            }
+          } else {
+            // Forgiving decay so the safe umbra phase never feels punishing
+            holdProgress = Math.max(0, holdProgress - 6 * dt);
+          }
+        }
+
+        // Update console readouts
+        dialValEl.textContent = Math.round(dialAngle) + "°";
+        targetValEl.textContent = Math.round(targetAngle) + "°";
+        tempValEl.textContent = Math.round(temp) + "%";
+        tempNeedleEl.style.left = temp + "%";
+        holdValEl.textContent = Math.round(holdProgress) + "%";
+        holdFillEl.style.width = holdProgress + "%";
+
+        renderWorld();
+        renderDial();
+        requestAnimationFrame(tick);
+      }
+
+      function renderWorld() {
+        const { cx, cy, scale, w, h } = worldTransform();
+        ctx.clearRect(0, 0, w, h);
+
+        // Background eclipse glow
+        const bgGrad = ctx.createRadialGradient(cx, cy - 40, 30, cx, cy, Math.max(w, h) * 0.7);
+        bgGrad.addColorStop(0, "rgba(108, 114, 203, 0.18)");
+        bgGrad.addColorStop(0.55, "rgba(22, 26, 40, 0.95)");
+        bgGrad.addColorStop(1, "#0a0c12");
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(scale, scale);
+
+        // Stable stone floor slab
+        const fw = WORLD_W;
+        const fh = WORLD_H;
+        ctx.fillStyle = "#191d28";
+        ctx.strokeStyle = "rgba(230, 184, 92, 0.28)";
+        ctx.lineWidth = 3;
+        roundRect(ctx, -fw / 2, -fh / 2, fw, fh, 18);
+        ctx.fill();
+        ctx.stroke();
+
+        // Subtle stone grid tiles
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.045)";
+        ctx.lineWidth = 1;
+        for (let x = -fw / 2 + 60; x < fw / 2; x += 60) {
+          ctx.beginPath();
+          ctx.moveTo(x, -fh / 2);
+          ctx.lineTo(x, fh / 2);
+          ctx.stroke();
+        }
+        for (let y = -fh / 2 + 60; y < fh / 2; y += 60) {
+          ctx.beginPath();
+          ctx.moveTo(-fw / 2, y);
+          ctx.lineTo(fw / 2, y);
+          ctx.stroke();
+        }
+
+        // Interaction zone ring around the Kiln
+        const dKiln = dist(player.x, player.y, KILN.x, KILN.y);
+        const near = dKiln <= KILN.interactR;
+        const pulse = 0.5 + 0.5 * Math.sin(elapsed * 3.5);
+
+        ctx.beginPath();
+        ctx.arc(KILN.x, KILN.y, KILN.interactR, 0, Math.PI * 2);
+        ctx.setLineDash([8, 8]);
+        ctx.strokeStyle = near
+          ? `rgba(79, 209, 165, ${0.45 + 0.35 * pulse})`
+          : `rgba(230, 184, 92, ${0.25 + 0.2 * pulse})`;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Floor path guide for Step 0
+        if (step === 0) {
+          ctx.beginPath();
+          ctx.moveTo(player.x, player.y);
+          ctx.lineTo(KILN.x - KILN.interactR + 28, KILN.y + 20);
+          ctx.setLineDash([5, 9]);
+          ctx.strokeStyle = "rgba(230, 184, 92, 0.35)";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Kiln ambient thermal glow
+        const heatFactor = step >= 3 ? (temp / 100) : 0.45;
+        const kGlow = ctx.createRadialGradient(KILN.x, KILN.y, 14, KILN.x, KILN.y, KILN.r * 2.4);
+        kGlow.addColorStop(0, `rgba(255, 140, 66, ${0.28 + heatFactor * 0.3})`);
+        kGlow.addColorStop(1, "rgba(255, 140, 66, 0)");
+        ctx.fillStyle = kGlow;
+        ctx.beginPath();
+        ctx.arc(KILN.x, KILN.y, KILN.r * 2.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Single Kiln body
+        ctx.fillStyle = "#26232a";
+        ctx.strokeStyle = stationSelected ? "#4fd1a5" : "#e6b85c";
+        ctx.lineWidth = stationSelected ? 4 : 3;
+        ctx.beginPath();
+        ctx.arc(KILN.x, KILN.y, KILN.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Kiln inner hearth core
+        ctx.fillStyle = step >= 3 && temp >= SAFE_MIN && temp <= SAFE_MAX
+          ? "#4fd1a5"
+          : "#ff8c42";
+        ctx.beginPath();
+        ctx.arc(KILN.x, KILN.y, 24 + Math.sin(elapsed * 4) * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Kiln label
+        ctx.fillStyle = "#ece6d8";
+        ctx.font = "700 13px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("KILN #1", KILN.x, KILN.y + KILN.r + 22);
+
+        if (near && !stationSelected && step >= 1) {
+          ctx.fillStyle = "#4fd1a5";
+          ctx.font = "600 12px system-ui, sans-serif";
+          ctx.fillText("[E] Select Station", KILN.x, KILN.y - KILN.r - 16);
+        }
+
+        // Player target ripple
+        if (player.target) {
+          ctx.strokeStyle = "rgba(230, 184, 92, 0.55)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(player.target.x, player.target.y, 8 + pulse * 6, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Player avatar
+        ctx.fillStyle = "rgba(0,0,0,0.35)";
+        ctx.beginPath();
+        ctx.ellipse(player.x, player.y + 12, 16, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#ece6d8";
+        ctx.strokeStyle = "#e6b85c";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#0c0e14";
+        ctx.font = "700 11px system-ui, sans-serif";
+        ctx.fillText("YOU", player.x, player.y + 4);
+
+        ctx.restore();
+      }
+
+      function renderDial() {
+        const w = dialCanvas.width;
+        const h = dialCanvas.height;
+        const cx = w / 2;
+        const cy = h / 2;
+        const r = 82;
+
+        dctx.clearRect(0, 0, w, h);
+
+        // Outer ring
+        dctx.fillStyle = "#10131d";
+        dctx.strokeStyle = "rgba(230, 184, 92, 0.45)";
+        dctx.lineWidth = 3;
+        dctx.beginPath();
+        dctx.arc(cx, cy, r + 10, 0, Math.PI * 2);
+        dctx.fill();
+        dctx.stroke();
+
+        // Target arc
+        const tRad = ((targetAngle - 90) * Math.PI) / 180;
+        const tolRad = (DIAL_TOLERANCE * Math.PI) / 180;
+        const aligned = angleDiff(dialAngle, targetAngle) <= DIAL_TOLERANCE;
+
+        dctx.strokeStyle = aligned ? "#4fd1a5" : "#e6b85c";
+        dctx.lineWidth = 10;
+        dctx.lineCap = "round";
+        dctx.beginPath();
+        dctx.arc(cx, cy, r - 6, tRad - tolRad, tRad + tolRad);
+        dctx.stroke();
+
+        // Tick marks
+        dctx.strokeStyle = "rgba(255,255,255,0.22)";
+        dctx.lineWidth = 1.5;
+        for (let i = 0; i < 24; i++) {
+          const a = (i * 15 * Math.PI) / 180;
+          const inner = i % 6 === 0 ? r - 22 : r - 15;
+          dctx.beginPath();
+          dctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+          dctx.lineTo(cx + Math.cos(a) * (r - 10), cy + Math.sin(a) * (r - 10));
+          dctx.stroke();
+        }
+
+        // Pointer needle
+        const pRad = ((dialAngle - 90) * Math.PI) / 180;
+        dctx.strokeStyle = aligned ? "#4fd1a5" : "#ff8c42";
+        dctx.lineWidth = 4;
+        dctx.lineCap = "round";
+        dctx.beginPath();
+        dctx.moveTo(cx, cy);
+        dctx.lineTo(cx + Math.cos(pRad) * (r - 12), cy + Math.sin(pRad) * (r - 12));
+        dctx.stroke();
+
+        // Center hub
+        dctx.fillStyle = "#e6b85c";
+        dctx.beginPath();
+        dctx.arc(cx, cy, 8, 0, Math.PI * 2);
+        dctx.fill();
+      }
+
+      function roundRect(c, x, y, w, h, rad) {
+        c.beginPath();
+        c.moveTo(x + rad, y);
+        c.arcTo(x + w, y, x + w, y + h, rad);
+        c.arcTo(x + w, y + h, x, y + h, rad);
+        c.arcTo(x, y + h, x, y, rad);
+        c.arcTo(x, y, x + w, y, rad);
+        c.closePath();
+      }
+
+      window.addEventListener("resize", resize);
+      resize();
+      updateHud();
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
