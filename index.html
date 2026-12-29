@@ -557,16 +557,16 @@
         { x: -144, y: 46,   w: 56, h: 42, label: "SAFE" },
       ];
 
-      // More frequent moving shadow bands sweeping across all three lanes
+      // Faster moving shadow bands sweeping across all three lanes
       const shadows = [
-        { x: -WORLD_W / 2 - 120, width: 155, speed: 95 },
-        { x: 40,                 width: 130, speed: -82 },
-        { x: WORLD_W / 2 + 120,  width: 140, speed: -68 },
+        { x: -WORLD_W / 2 - 120, width: 155, speed: 128 },
+        { x: 40,                 width: 130, speed: -112 },
+        { x: WORLD_W / 2 + 120,  width: 140, speed: -96 },
       ];
 
-      // Solar cycle: alternates between Umbra (full safe regulation) and Penumbra (smaller adjustment)
-      const UMBRA_DURATION = 10.0;
-      const PENUMBRA_DURATION = 8.0;
+      // Faster solar cycle: requires planning adjustments for Umbra windows
+      const UMBRA_DURATION = 6.5;
+      const PENUMBRA_DURATION = 5.5;
       const SOLAR_CYCLE_TOTAL = UMBRA_DURATION + PENUMBRA_DURATION;
       let solarClock = 0;
 
@@ -577,6 +577,7 @@
             name: "Umbra",
             isUmbra: true,
             progress: t / UMBRA_DURATION,
+            remaining: UMBRA_DURATION - t,
             controlScale: 1.0,
             gainScale: 1.0,
           };
@@ -585,8 +586,9 @@
           name: "Penumbra",
           isUmbra: false,
           progress: (t - UMBRA_DURATION) / PENUMBRA_DURATION,
-          controlScale: 0.42,
-          gainScale: 0.6,
+          remaining: PENUMBRA_DURATION - (t - UMBRA_DURATION),
+          controlScale: 0.25,
+          gainScale: 0.4,
         };
       }
 
@@ -686,7 +688,7 @@
 
         const ak = activeKiln();
         const solar = getSolarPhase();
-        solarLabelEl.textContent = solar.isUmbra ? "Umbra • Full Reg" : "Penumbra • Small Adj";
+        solarLabelEl.textContent = (solar.isUmbra ? "Umbra • " : "Penumbra • ") + solar.remaining.toFixed(1) + "s";
         solarLabelEl.style.color = solar.isUmbra ? "#b7bcff" : "#f5c469";
         solarFillEl.style.width = Math.round((1 - solar.progress) * 100) + "%";
         solarFillEl.style.background = solar.isUmbra ? "#6c72cb" : "#e6b85c";
@@ -704,7 +706,7 @@
           consoleTitleEl.textContent = ak.name;
           consolePhaseEl.textContent = inShadow
             ? solar.name + " + Shadow"
-            : solar.isUmbra ? "Umbra (100%)" : "Penumbra (42%)";
+            : solar.isUmbra ? "Umbra (100%)" : "Penumbra (25%)";
           consolePhaseEl.style.borderColor = solar.isUmbra
             ? "rgba(108, 114, 203, 0.7)"
             : "rgba(230, 184, 92, 0.75)";
@@ -726,7 +728,7 @@
               ? (inShadow
                   ? "Umbra gives full regulation power. The moving shadow cools slightly—stoke to stay centered!"
                   : "Umbra active: safe, full-strength regulation. Hold the needle in the green band.")
-              : "Penumbra active: only smaller adjustments (42%) are allowed. Make fine tweaks or wait for Umbra.";
+              : "Penumbra active: only small adjustments (25%) work. Wait for Umbra (" + solar.remaining.toFixed(1) + "s) for full regulation.";
             hudKeys.innerHTML = 'Hold <kbd>W</kbd>/<kbd>↑</kbd> to Stoke (+) or <kbd>S</kbd>/<kbd>↓</kbd> to Vent (−).';
           }
         } else {
