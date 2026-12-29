@@ -597,11 +597,11 @@
         { x: 74,   y: 186,  w: 46, h: 36, label: "REST" },
       ];
 
-      // Faster moving shadow bands sweeping across all three lanes
+      // Faster moving shadow bands sweeping across all balcony sections and stations
       const shadows = [
-        { x: -WORLD_W / 2 - 120, width: 155, speed: 128 },
-        { x: 40,                 width: 130, speed: -112 },
-        { x: WORLD_W / 2 + 120,  width: 140, speed: -96 },
+        { x: -WORLD_W / 2 - 120, width: 150, speed: 160 },
+        { x: 40,                 width: 125, speed: -140 },
+        { x: WORLD_W / 2 + 120,  width: 135, speed: -124 },
       ];
 
       // Shorter Umbra windows (4.0s) with Penumbra (5.5s) and clear pre-shift warning
@@ -1389,11 +1389,14 @@
           }
         }
 
-        // Draw the two pyrometer stations
+        // Draw the two pyrometer stations with live Shadow / Clear timing cue
         for (const st of stations) {
           const nearSt = dist(player.x, player.y, st.x, st.y) <= st.interactR;
+          const stShadow = isInShadow(st.x);
           ctx.fillStyle = "#141926";
-          ctx.strokeStyle = activeStationId === st.id || nearSt ? "#4fd1a5" : "#e6b85c";
+          ctx.strokeStyle = activeStationId === st.id || nearSt
+            ? "#4fd1a5"
+            : (stShadow ? "#b7bcff" : "#e6b85c");
           ctx.lineWidth = activeStationId === st.id ? 3.5 : 2.5;
           roundRect(ctx, st.x - st.r, st.y - st.r, st.r * 2, st.r * 2, 8);
           ctx.fill();
@@ -1406,6 +1409,9 @@
           if (nearSt && activeKilnId === null) {
             ctx.fillStyle = "#4fd1a5";
             ctx.fillText("[E] Use", st.x, st.y - st.r - 8);
+          } else {
+            ctx.fillStyle = stShadow ? "#b7bcff" : "rgba(230, 184, 92, 0.7)";
+            ctx.fillText(stShadow ? "SHADOW" : "CLEAR", st.x, st.y - st.r - 8);
           }
         }
 
