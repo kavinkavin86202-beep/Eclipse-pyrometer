@@ -423,15 +423,18 @@
 
     <div id="complete-modal">
       <div class="modal-card">
-        <h2>All Four Kilns Stabilized</h2>
-        <p>You prioritized the hottest fragile cores across the circular balcony, navigated the crumbling bridges and shifting shadows, and reached the unlocked exit.</p>
+        <h2>Final Observatory Cleared</h2>
+        <p>You stabilized all four kiln zones across both pyrometer stations, navigated the crumbling bridges and fast moving shadows, and escaped through the unlocked exit.</p>
         <div class="checklist">
           <div><span>✓</span> Kiln #1 (North) — 45%–68% safe range</div>
           <div><span>✓</span> Kiln #2 (East) — 36%–58% safe range</div>
           <div><span>✓</span> Kiln #3 (South) — 50%–72% safe range</div>
           <div><span>✓</span> Kiln #4 (West) — 42%–62% safe range</div>
         </div>
-        <button class="primary" id="btn-restart" style="width:100%; padding:10px;">Practice Again</button>
+        <div class="btn-row">
+          <button class="primary" id="btn-restart">Replay</button>
+          <button id="btn-home">Home</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1006,6 +1009,10 @@
 
       document.getElementById("btn-close").addEventListener("click", closeStation);
       document.getElementById("btn-restart").addEventListener("click", reset);
+      document.getElementById("btn-home").addEventListener("click", () => {
+        reset();
+        window.scrollTo(0, 0);
+      });
 
       // Divider collision helper for both horizontal lane walls
       function resolveDividerCollision() {
